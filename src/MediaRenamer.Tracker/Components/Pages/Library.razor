@@ -6,18 +6,41 @@
 @inject IMetadataProvider Tmdb
 @inject OtherSourceMatcher Elsewhere
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <PageTitle>Library · Media Renamer</PageTitle>
 
-<div class="page-head">
-    <div>
-        <h1>Library</h1>
-        <p class="muted">@Subtitle</p>
+@* The heading and the filters stay on top while the cards scroll under them (on a phone only the filters). *@
+<div class="lib-top">
+    <div class="page-head">
+        <div>
+            <h1>Library</h1>
+            <p class="muted">@Subtitle</p>
+        </div>
+        <div class="actions">
+            <button class="btn @(_adding ? "" : "primary")" aria-expanded="@_adding" @onclick="ToggleAdd">@(_adding ? "Close" : "Add show or movie")</button>
+            <button class="btn" disabled="@Scanning" @onclick="Rescan">@(Scanning ? "Scanning…" : "Rescan library")</button>
+            <button class="btn" disabled="@(_syncing || Scanning)" @onclick="SyncAsync">@(_syncing ? "Syncing…" : "Sync with Jellyfin")</button>
+        </div>
     </div>
-    <div class="actions">
-        <button class="btn @(_adding ? "" : "primary")" aria-expanded="@_adding" @onclick="ToggleAdd">@(_adding ? "Close" : "Add show or movie")</button>
-        <button class="btn" disabled="@Scanning" @onclick="Rescan">@(Scanning ? "Scanning…" : "Rescan library")</button>
-        <button class="btn" disabled="@(_syncing || Scanning)" @onclick="SyncAsync">@(_syncing ? "Syncing…" : "Sync with Jellyfin")</button>
+
+    <div class="filters" role="toolbar" aria-label="Filters">
+        @foreach (var (kind, label) in Kinds)
+        {
+            <button class="pill @(_kind == kind ? "on" : "")" aria-pressed="@(_kind == kind)" @onclick="() => _kind = kind">@label</button>
+        }
+        <span class="sep" aria-hidden="true"></span>
+        <button class="pill @(_hasMissing ? "on" : "")" aria-pressed="@_hasMissing" @onclick="() => _hasMissing = !_hasMissing">Has missing</button>
+        <button class="pill @(_airing ? "on" : "")" aria-pressed="@_airing" @onclick="() => _airing = !_airing">Airing</button>
+        <button class="pill @(_notFinished ? "on" : "")" aria-pressed="@_notFinished" @onclick="() => _notFinished = !_notFinished">Not finished watching</button>
+        <button class="pill @(_byHand ? "on" : "")" aria-pressed="@_byHand" @onclick="() => _byHand = !_byHand">Added by hand</button>
+        <span class="grow"></span>
+        <select aria-label="Sort" @bind="_sort">
+            <option value="@LibrarySort.Title">Sort: Title</option>
+            <option value="@LibrarySort.NextEpisode">Sort: Next episode</option>
+            <option value="@LibrarySort.Missing">Sort: Most missing</option>
+        </select>
+        <input type="search" placeholder="Search library…" aria-label="Search library" @bind="_search" @bind:event="oninput" />
     </div>
 </div>
 
@@ -87,25 +110,6 @@
 {
     <p class="banner tone-warning">Jellyfin: @syncError</p>
 }
-
-<div class="filters" role="toolbar" aria-label="Filters">
-    @foreach (var (kind, label) in Kinds)
-    {
-        <button class="pill @(_kind == kind ? "on" : "")" aria-pressed="@(_kind == kind)" @onclick="() => _kind = kind">@label</button>
-    }
-    <span class="sep" aria-hidden="true"></span>
-    <button class="pill @(_hasMissing ? "on" : "")" aria-pressed="@_hasMissing" @onclick="() => _hasMissing = !_hasMissing">Has missing</button>
-    <button class="pill @(_airing ? "on" : "")" aria-pressed="@_airing" @onclick="() => _airing = !_airing">Airing</button>
-    <button class="pill @(_notFinished ? "on" : "")" aria-pressed="@_notFinished" @onclick="() => _notFinished = !_notFinished">Not finished watching</button>
-    <button class="pill @(_byHand ? "on" : "")" aria-pressed="@_byHand" @onclick="() => _byHand = !_byHand">Added by hand</button>
-    <span class="grow"></span>
-    <select aria-label="Sort" @bind="_sort">
-        <option value="@LibrarySort.Title">Sort: Title</option>
-        <option value="@LibrarySort.NextEpisode">Sort: Next episode</option>
-        <option value="@LibrarySort.Missing">Sort: Most missing</option>
-    </select>
-    <input type="search" placeholder="Search library…" aria-label="Search library" @bind="_search" @bind:event="oninput" />
-</div>
 
 @if (_attention.Count > 0)
 {
@@ -237,6 +241,25 @@ else
             var scanned = Scanning ? "scanning now" : $"scanned {AirDateText.Ago(ScanState.Status.LastFinished, now)}";
             var synced = JellyfinState.LastSync is { } at ? $" · watched status synced with Jellyfin {AirDateText.Ago(at, now)}" : "";
             return $"{counts} · {scanned}{synced}";
+        }
+    }
+
+    private bool _scrollRestored;
+
+    /// <summary>Back from a show: the list scrolls to where it was (app.js keeps the position per page).</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_scrollRestored && _cards is not null)
+        {
+            _scrollRestored = true;
+            try
+            {
+                await JS.InvokeVoidAsync("tracker.restoreScroll");
+            }
+            catch (JSDisconnectedException)
+            {
+                // The tab was closed meanwhile.
+            }
         }
     }
 

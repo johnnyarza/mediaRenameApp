@@ -92,6 +92,11 @@ input[type="checkbox"]:disabled { cursor: default; opacity: .4; }
 .page-head p { margin: 4px 0 0; font-size: 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Heading and filters stay on top; the cards scroll under them. The negative margins cover the page's padding. */
+.lib-top {
+    position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: 16px;
+    margin: -24px -28px 0; padding: 24px 28px 12px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
 .filters .sep { width: 1px; height: 24px; background: var(--control-line); margin: 0 4px; }
 .filters input[type="search"] { width: 200px; }
 .attention { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
@@ -252,12 +257,22 @@ button.link { align-self: flex-start; padding: 0; border: none; background: none
 button.link:hover { text-decoration: underline; }
 .confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
+/* Back to top: appears once the page is scrolled down (app.js). */
+.to-top {
+    position: fixed; right: 20px; bottom: 20px; z-index: 12; display: none; place-items: center; width: 44px; height: 44px;
+    border-radius: 22px; border: 1px solid var(--control-line); background: var(--control); color: var(--text); cursor: pointer;
+    box-shadow: 0 4px 14px rgb(0 0 0 / .4);
+}
+.to-top:hover { background: #3a3a3a; }
+html.scrolled .to-top { display: grid; }
+
 /* Medium windows: navigation on top. */
 @media (max-width: 860px) and (min-width: 641px) {
     .side { max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; }
     .side .grow, .user { display: none; }
     .nav { width: auto; }
     .content { padding: 16px; border-radius: 0; }
+    .lib-top { margin: -16px -16px 0; padding: 16px 16px 12px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
 }
 
@@ -283,6 +298,10 @@ button.link:hover { text-decoration: underline; }
     .nav svg { width: 22px; height: 22px; }
     .nav .count { position: absolute; top: 6px; left: calc(50% + 6px); margin: 0; padding: 0 5px; font-size: 10px; }
     .content { padding: 14px 16px 84px; border: 0; border-radius: 0; background: var(--bg); gap: 14px; }
+    /* Phones: only the search and filters stay on top; the heading scrolls away. */
+    .lib-top { position: static; margin: 0; padding: 0; background: none; border: 0; gap: 14px; }
+    .lib-top .filters { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid #2f2f2f; }
+    .to-top { bottom: calc(74px + env(safe-area-inset-bottom)); right: 16px; }
     h1 { font-size: 24px; }
     .toasts { bottom: 74px; }
 
@@ -330,6 +349,12 @@ body.in-app .nav:hover { background: none; color: var(--text); }
 body.in-app .nav.active { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
 body.in-app .nav .count { position: static; margin-left: 2px; padding: 0 6px; font-size: 11px; }
 body.in-app .content { border: 0; border-radius: 0; padding: 20px 28px 32px; }
+/* Under the app's tab row (44px and its border). */
+body.in-app .lib-top {
+    position: sticky; top: 45px; margin: -20px -28px 0; padding: 20px 28px 12px; background: var(--surface);
+    border-bottom: 1px solid var(--line);
+}
+body.in-app .lib-top .filters { position: static; margin: 0; padding: 0; background: none; border: 0; }
 body.in-app .toasts { bottom: 16px; }
 
 #blazor-error-ui {
