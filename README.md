@@ -4,11 +4,29 @@ A Windows app that renames TV show, anime, movie and music files into Jellyfin-f
 (`Show - S01E01 - Episode Title.mkv`) and can move them into your Jellyfin library. A small tracker service for the
 home server keeps track of watched and upcoming episodes, with web pages for the phone.
 
-## Requirements
+## Install
+
+Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64), then download
+`MediaRenamer.exe` from [Releases](../../releases) and put it in a folder of its own (for example
+`%LocalAppData%\Programs\MediaRenamer`). It runs on Windows 10 (1809 or later) and 11. The exe isn't code-signed, so
+Windows SmartScreen may warn the first time: **More info → Run anyway**. Settings and history live in
+`%AppData%\MediaRenamer`, so a newer exe put over the old one keeps them. Settings → About shows the version.
+
+## Requirements to build
 
 - Windows 10 or 11
-- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) to run the app
-- .NET 10 SDK to build it
+- .NET 10 SDK
+
+## Making a release
+
+Tag a version and push the tag: the Release workflow (`.github/workflows/release.yml`) checks the format, runs every
+test, publishes `MediaRenamer.exe` with that version, and attaches it to a GitHub Release with notes made from the
+commits. A tag with a dash (`v1.1.0-beta.1`) makes a pre-release.
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
 
 ## Build and run
 
@@ -148,7 +166,8 @@ Database changes: `dotnet tool restore`, then
 dotnet publish src/MediaRenamer.App -p:PublishProfile=win-x64
 ```
 
-The result is `artifacts/publish/win-x64/MediaRenamer.exe`.
+The result is `artifacts/publish/win-x64/MediaRenamer.exe`, one file that needs the .NET 10 Desktop Runtime: the same
+build a release attaches.
 
 ## Project layout
 

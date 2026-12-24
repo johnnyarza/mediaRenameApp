@@ -20,8 +20,9 @@ public static class AppExecutable
                 return process;
             }
 
-            var dll = Assembly.GetEntryAssembly()?.Location;
-            var exe = string.IsNullOrEmpty(dll) ? null : System.IO.Path.ChangeExtension(dll, ".exe");
+            // AppContext.BaseDirectory, not Assembly.Location: the latter is empty in a single-file exe.
+            var name = Assembly.GetEntryAssembly()?.GetName().Name;
+            var exe = name is null ? null : System.IO.Path.Combine(AppContext.BaseDirectory, name + ".exe");
             return exe is not null && File.Exists(exe) ? exe : null;
         }
     }

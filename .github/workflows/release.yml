@@ -1,0 +1,48 @@
+# Builds the Windows app (one MediaRenamer.exe) for a version tag (v1.0.0, v1.1.0-beta.1) and attaches it to a GitHub Release.
+# Format check and all tests first: a tag that fails them makes no release.
+#   git tag v1.0.0 && git push origin v1.0.0
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Version from the tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          # 1.1.0-beta.1 is a pre-release.
+          if [[ "$version" == *-* ]]; then echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV"; fi
+
+      - name: Format check
+        run: dotnet format MediaRenamer.slnx --verify-no-changes
+
+      - name: Tests
+        run: dotnet test MediaRenamer.slnx -c Release
+
+      # One MediaRenamer.exe that needs the .NET 10 Desktop Runtime (Properties/PublishProfiles/win-x64.pubxml).
+      - name: Publish the app
+        run: dotnet publish src/MediaRenamer.App -p:PublishProfile=win-x64 -p:Version="$VERSION"
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" artifacts/publish/win-x64/MediaRenamer.exe
+          --title "Media Renamer $VERSION" --generate-notes $PRERELEASE
