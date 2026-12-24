@@ -5,12 +5,14 @@ using MediaRenamer.App.Features.Rename;
 using MediaRenamer.App.Features.Tracking;
 using MediaRenamer.App.Hosting;
 using MediaRenamer.App.Services.Explorer;
+using MediaRenamer.App.Services.Logging;
 using MediaRenamer.App.Services.Notifications;
 using MediaRenamer.App.Services.Theming;
 using MediaRenamer.App.Services.Tracker;
 using MediaRenamer.App.Services.Tray;
 using MediaRenamer.App.Services.Watching;
 using MediaRenamer.App.Shell;
+using MediaRenamer.Core;
 using MediaRenamer.Core.Files;
 using MediaRenamer.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +44,10 @@ public partial class App : Application
         });
 
         builder.Logging.AddDebug();
+        builder.Logging.AddProvider(new FileLoggerProvider(AppPaths.LogDirectory));
+        // The app's own messages from Information up; the libraries' only when something is wrong.
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.Logging.AddFilter("MediaRenamer", LogLevel.Information);
         builder.Services.AddMediaRenamer();
 
         _host = builder.Build();
@@ -51,6 +57,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            _host.Services.GetService<ILogger<App>>()?.LogCritical(args.ExceptionObject as Exception, "Crash outside the window's thread");
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+            _host.Services.GetService<ILogger<App>>()?.LogError(args.Exception, "Background task failed");
         MotionDurations.Apply(Resources);
 
         // Started by Windows for a click on a notification: the click arrives through DesktopNotifier, not as a path.
@@ -71,6 +81,8 @@ public partial class App : Application
         try
         {
             _host.Start();
+            _host.Services.GetRequiredService<ILogger<App>>().LogInformation(
+                "Media Renamer {Version} started", typeof(App).Assembly.GetName().Version?.ToString(3));
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             MainWindow = window;

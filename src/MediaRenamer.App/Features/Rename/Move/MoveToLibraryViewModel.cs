@@ -23,11 +23,13 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
 
     /// <param name="trackerNotes">The notes about shows and movies added by hand on the tracker, when they come.</param>
     /// <param name="tracker">How the link to the tracker stands, for the note about a missing connection.</param>
+    /// <param name="watchFolders">Settings → Watch folder: files from there never have their source folder deleted.</param>
     public MoveToLibraryViewModel(
         IReadOnlyList<LibraryItem> items,
         LibrarySettings library,
         Task<IReadOnlyList<string>>? trackerNotes = null,
-        TrackerLink? tracker = null)
+        TrackerLink? tracker = null,
+        IReadOnlyList<string>? watchFolders = null)
     {
         _items = items;
         _tracker = tracker;
@@ -38,7 +40,8 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
         }
 
         _moveSidecars = library.MoveSidecars;
-        _deleteEmptySourceFolders = library.DeleteEmptySourceFolders;
+        FromWatchFolder = WatchedSources.AnyIn(items, watchFolders ?? []);
+        _deleteEmptySourceFolders = library.DeleteEmptySourceFolders && !FromWatchFolder;
         _ifFileExists = library.IfFileExists;
         HasSidecars = items.Any(i => i.SidecarPaths.Count > 0);
         Heading = items.Count == 1 ? "1 file renamed" : $"{items.Count} files renamed";
@@ -90,6 +93,11 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _deleteEmptySourceFolders;
+
+    /// <summary>Files come from the watch folder: "Delete the source folder" is off and can't be turned on.</summary>
+    public bool FromWatchFolder { get; }
+
+    public bool CanDeleteSourceFolders => !FromWatchFolder;
 
     [ObservableProperty]
     private ExistingFileChoice _ifFileExists;
@@ -151,8 +159,9 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
         move,
         Folders.ToDictionary(f => f.Kind, f => f.CleanPath),
         Options,
-        DeleteEmptySourceFolders,
-        Remember);
+        DeleteEmptySourceFolders && !FromWatchFolder,
+        Remember,
+        FromWatchFolder);
 
     private LibraryMoveOptions Options => new(MoveSidecars, IfFileExists);
 

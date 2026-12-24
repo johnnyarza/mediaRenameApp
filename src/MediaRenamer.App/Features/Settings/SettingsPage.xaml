@@ -438,6 +438,19 @@
                                Command="{Binding ViewModel.OpenDataFolderCommand}"
                                Content="Open folder" />
                 </Grid>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <ui:TextBlock Text="Log (errors, failed files, crashes; one file a day, kept 30 days)" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding ViewModel.LogFolder}" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1"
+                               Command="{Binding ViewModel.OpenLogFolderCommand}"
+                               Content="Open logs" />
+                </Grid>
                 <ui:TextBlock Style="{StaticResource Caption}"
                               Text="This product uses the TMDB API but is not endorsed or certified by TMDB." />
             </StackPanel>

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaRenamer.App.Features.Rename.Move;
 using MediaRenamer.App.Services.Tracker;
 using MediaRenamer.Core.Renaming;
+using Microsoft.Extensions.Logging;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
 
@@ -23,9 +24,13 @@ public sealed partial class HistoryViewModel : ObservableObject
     private readonly SourceFolderCleanup _cleanup;
     private string? _selectId;
 
+    private readonly ILogger<HistoryViewModel> _log;
+
     public HistoryViewModel(
-        JournalStore store, RenameEngine engine, ISnackbarService snackbar, TrackerNotifier notifier, SourceFolderCleanup cleanup)
+        JournalStore store, RenameEngine engine, ISnackbarService snackbar, TrackerNotifier notifier, SourceFolderCleanup cleanup,
+        ILogger<HistoryViewModel> log)
     {
+        _log = log;
         _cleanup = cleanup;
         _cleanup.Rechecked += async journal =>
         {
@@ -149,6 +154,11 @@ public sealed partial class HistoryViewModel : ObservableObject
         try
         {
             var journal = await Task.Run(run);
+            foreach (var entry in journal.Entries.Where(e => e.State == EntryState.Failed))
+            {
+                _log.LogWarning("{Action} {Id}: {Source} -> {Target} failed: {Error}", journal.Action, journal.Id, entry.SourcePath, entry.TargetPath, entry.Error);
+            }
+
             _notifier.BatchFinished(journal);
             return journal;
         }
@@ -163,6 +173,9 @@ public sealed partial class HistoryViewModel : ObservableObject
         }
     }
 
-    private void ShowError(string title, string message) =>
+    private void ShowError(string title, string message)
+    {
+        _log.LogError("{Title}: {Message}", title, message);
         _snackbar.Show(title, message, ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), TimeSpan.FromSeconds(6));
+    }
 }

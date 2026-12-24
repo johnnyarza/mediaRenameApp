@@ -90,10 +90,11 @@ public sealed class RenameDialogs
     }
 
     /// <returns>What the user chose; Move is false for "Keep them where they are".</returns>
-    public async Task<MoveDialogResult> MoveToLibraryAsync(IReadOnlyList<LibraryItem> items, LibrarySettings library)
+    /// <param name="watchFolders">Settings → Watch folder, so files from there keep their source folder.</param>
+    public async Task<MoveDialogResult> MoveToLibraryAsync(IReadOnlyList<LibraryItem> items, LibrarySettings library, IReadOnlyList<string> watchFolders)
     {
         var tracker = new TrackerLink(_trackerHealth.CheckAsync(), _trackerStore.RemindWhenNotSetUp, () => _trackerStore.RemindWhenNotSetUp = false);
-        var viewModel = new MoveToLibraryViewModel(items, library, _handAdded.NotesAsync(items), tracker);
+        var viewModel = new MoveToLibraryViewModel(items, library, _handAdded.NotesAsync(items), tracker, watchFolders);
         var dialog = CreateDialog("Move them into your Jellyfin library?", new MoveToLibraryView(viewModel), "Move");
         dialog.CloseButtonText = "Keep them where they are";
         dialog.SetBinding(ContentDialog.PrimaryButtonTextProperty, new Binding(nameof(MoveToLibraryViewModel.MoveButtonText)) { Source = viewModel });

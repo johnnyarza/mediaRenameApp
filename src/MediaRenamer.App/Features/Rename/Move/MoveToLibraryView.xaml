@@ -156,7 +156,14 @@
                       IsChecked="{Binding MoveSidecars}"
                       Visibility="{Binding HasSidecars, Converter={StaticResource BoolToVisibility}}" />
             <CheckBox Content="Delete the source folder if it ends up empty"
-                      IsChecked="{Binding DeleteEmptySourceFolders}" />
+                      IsChecked="{Binding DeleteEmptySourceFolders}"
+                      IsEnabled="{Binding CanDeleteSourceFolders}" />
+            <ui:TextBlock Margin="28,-2,0,0"
+                          FontTypography="Caption"
+                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                          Text="Off for files from the watch folder: it stays where it is, for the next downloads."
+                          TextWrapping="Wrap"
+                          Visibility="{Binding FromWatchFolder, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
 
         <ui:TextBlock Margin="0,12,0,4" FontTypography="BodyStrong" Text="If a file with the same name is already there" />

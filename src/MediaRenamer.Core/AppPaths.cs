@@ -25,6 +25,9 @@ public static class AppPaths
     /// <summary>Files the watch folder has already handed over, so none is handled twice.</summary>
     public static string WatchFile => Path.Combine(DataDirectory, "watch.json");
 
+    /// <summary>The app's log, one file a day: errors, failed files, crashes.</summary>
+    public static string LogDirectory => Path.Combine(DataDirectory, "logs");
+
     /// <summary>One journal per rename batch, written before any file is touched (used to recover and to undo).</summary>
     public static string HistoryDirectory => Path.Combine(DataDirectory, "history");
 }

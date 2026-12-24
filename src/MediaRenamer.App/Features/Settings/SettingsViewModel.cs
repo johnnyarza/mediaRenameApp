@@ -205,4 +205,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         Directory.CreateDirectory(DataFolder);
         Process.Start(new ProcessStartInfo { FileName = DataFolder, UseShellExecute = true });
     }
+
+    public string LogFolder => AppPaths.LogDirectory;
+
+    [RelayCommand]
+    private void OpenLogFolder()
+    {
+        Directory.CreateDirectory(LogFolder);
+        Process.Start(new ProcessStartInfo { FileName = LogFolder, UseShellExecute = true });
+    }
 }

@@ -22,6 +22,7 @@ using MediaRenamer.Core.Parsing;
 using MediaRenamer.Core.Planning;
 using MediaRenamer.Core.Renaming;
 using MediaRenamer.Core.Settings;
+using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
@@ -56,6 +57,8 @@ public sealed partial class RenameViewModel : ObservableObject
     private bool _conflictUpdateQueued;
     private int _conflictVersion;
 
+    private readonly ILogger<RenameViewModel> _log;
+
     public RenameViewModel(
         SettingsService settings,
         ISnackbarService snackbar,
@@ -70,9 +73,11 @@ public sealed partial class RenameViewModel : ObservableObject
         SourceFolderCleanup cleanup,
         RenameLists lists,
         IMusicTagReader tags,
-        RenameListKind kind)
+        RenameListKind kind,
+        ILogger<RenameViewModel> log)
     {
         Kind = kind;
+        _log = log;
         _tags = tags;
         _lists = lists;
         lists.Add(this);
@@ -1231,7 +1236,7 @@ public sealed partial class RenameViewModel : ObservableObject
         }
 
         var library = _settings.Current.Library;
-        var choice = await _dialogs.MoveToLibraryAsync(items, library);
+        var choice = await _dialogs.MoveToLibraryAsync(items, library, _settings.Current.Watch.Folders);
         SaveMoveChoice(choice);
         if (choice.Move)
         {
@@ -1327,7 +1332,8 @@ public sealed partial class RenameViewModel : ObservableObject
             return null;
         }
 
-        if (deleteEmptySourceFolders)
+        // Never for files from the watch folder (also when moved without asking): their folder is where downloads arrive.
+        if (deleteEmptySourceFolders && !WatchedSources.AnyIn(items, _settings.Current.Watch.Folders))
         {
             await _cleanup.RunAsync(journal, roots.Values);
         }
@@ -1373,7 +1379,7 @@ public sealed partial class RenameViewModel : ObservableObject
                     {
                         MoveSidecars = choice.Options.MoveSidecars,
                         IfFileExists = choice.Options.IfFileExists,
-                        DeleteEmptySourceFolders = choice.DeleteEmptySourceFolders,
+                        DeleteEmptySourceFolders = choice.FromWatchFolder ? library.DeleteEmptySourceFolders : choice.DeleteEmptySourceFolders,
                     };
                 }
             }
@@ -1420,6 +1426,7 @@ public sealed partial class RenameViewModel : ObservableObject
         try
         {
             var journal = await Task.Run(run);
+            LogFailures(journal);
             _notifier.BatchFinished(journal);
             return journal;
         }
@@ -1495,6 +1502,18 @@ public sealed partial class RenameViewModel : ObservableObject
         }
     }
 
-    private void ShowError(string title, string message) =>
+    private void ShowError(string title, string message)
+    {
+        _log.LogError("{Title}: {Message}", title, message);
         _snackbar.Show(title, message, ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), TimeSpan.FromSeconds(6));
+    }
+
+    /// <summary>Every file of a batch that failed, with why, so it can be read in the log after History has moved on.</summary>
+    private void LogFailures(RenameJournal journal)
+    {
+        foreach (var entry in journal.Entries.Where(e => e.State == EntryState.Failed))
+        {
+            _log.LogWarning("{Action} {Id}: {Source} -> {Target} failed: {Error}", journal.Action, journal.Id, entry.SourcePath, entry.TargetPath, entry.Error);
+        }
+    }
 }
