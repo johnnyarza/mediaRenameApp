@@ -101,235 +101,287 @@
         <GridLength x:Key="StatusColumn">96</GridLength>
         <GridLength x:Key="EpisodeColumn">64</GridLength>
 
-        <!-- One show or movie: header with its match and actions, then its files. -->
+        <!-- One show, movie or album: a band with its cover, match, kind and actions, then its files on a rail of the kind's colour. -->
         <Style x:Key="GroupContainer" TargetType="GroupItem">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="GroupItem">
-                        <StackPanel>
-                            <!-- The card lightens under the mouse, shrinks a little while pressed (not when a button in it is),
-                                 and the selected one (shown in the side panel) has an accent outline. -->
-                            <Border Margin="0,6,0,2"
-                                    Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
-                                    CornerRadius="6"
-                                    Cursor="Hand"
-                                    RenderTransformOrigin="0.5,0.5"
-                                    MouseLeftButtonUp="GroupHeader_MouseLeftButtonUp">
-                                <Border.RenderTransform>
-                                    <ScaleTransform />
-                                </Border.RenderTransform>
-                                <Border.Triggers>
-                                    <EventTrigger RoutedEvent="UIElement.MouseLeftButtonDown">
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="0.98" Duration="{StaticResource MotionPress}" />
-                                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="0.98" Duration="{StaticResource MotionPress}" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                    <EventTrigger RoutedEvent="UIElement.MouseLeftButtonUp">
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="{StaticResource MotionPress}" />
-                                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="{StaticResource MotionPress}" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                    <EventTrigger RoutedEvent="UIElement.MouseLeave">
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="{StaticResource MotionPress}" />
-                                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="{StaticResource MotionPress}" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                </Border.Triggers>
-                                <Grid>
-                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" IsHitTestVisible="False">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Opacity" Value="0" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
-                                                        <DataTrigger.EnterActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource MotionHover}" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </DataTrigger.EnterActions>
-                                                        <DataTrigger.ExitActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource MotionHover}" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </DataTrigger.ExitActions>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                    </Border>
-                                    <Border BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="6"
-                                            IsHitTestVisible="False">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Opacity" Value="0" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Name.IsSelected}" Value="True">
-                                                        <DataTrigger.EnterActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource MotionSelect}" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </DataTrigger.EnterActions>
-                                                        <DataTrigger.ExitActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource MotionSelect}" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </DataTrigger.ExitActions>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                    </Border>
-                                    <Grid Margin="8,8,12,8" DataContext="{Binding Name}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
+                        <Border Margin="0,6,0,2"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="6">
+                            <StackPanel>
+                                <!-- The band lightens under the mouse, shrinks a little while pressed (not when a button in it is),
+                                     and the selected one (shown in the side panel) has an accent outline. -->
+                                <Border Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                                        CornerRadius="6"
+                                        Cursor="Hand"
+                                        RenderTransformOrigin="0.5,0.5"
+                                        MouseLeftButtonUp="GroupHeader_MouseLeftButtonUp">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform />
+                                    </Border.RenderTransform>
+                                    <Border.Triggers>
+                                        <EventTrigger RoutedEvent="UIElement.MouseLeftButtonDown">
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="0.98" Duration="{StaticResource MotionPress}" />
+                                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="0.98" Duration="{StaticResource MotionPress}" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </EventTrigger>
+                                        <EventTrigger RoutedEvent="UIElement.MouseLeftButtonUp">
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="{StaticResource MotionPress}" />
+                                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="{StaticResource MotionPress}" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </EventTrigger>
+                                        <EventTrigger RoutedEvent="UIElement.MouseLeave">
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="{StaticResource MotionPress}" />
+                                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="{StaticResource MotionPress}" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </EventTrigger>
+                                    </Border.Triggers>
+                                    <Grid>
+                                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" IsHitTestVisible="False">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Opacity" Value="0" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                                                            <DataTrigger.EnterActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource MotionHover}" />
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </DataTrigger.EnterActions>
+                                                            <DataTrigger.ExitActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource MotionHover}" />
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </DataTrigger.ExitActions>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                        <Border BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                IsHitTestVisible="False">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Opacity" Value="0" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Name.IsSelected}" Value="True">
+                                                            <DataTrigger.EnterActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource MotionSelect}" />
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </DataTrigger.EnterActions>
+                                                            <DataTrigger.ExitActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource MotionSelect}" />
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </DataTrigger.ExitActions>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                        <Grid Margin="8,8,12,8" DataContext="{Binding Name}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
 
-                                        <ui:Button Width="32"
-                                                   Height="32"
-                                                   Padding="0"
-                                                   VerticalAlignment="Top"
-                                                   Appearance="Transparent"
-                                                   AutomationProperties.Name="Show or hide the files"
-                                                   BorderThickness="0"
-                                                   Command="{Binding DataContext.ViewModel.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                   CommandParameter="{Binding}">
-                                            <Grid>
-                                                <ui:SymbolIcon Symbol="ChevronDown24" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
-                                                <ui:SymbolIcon Symbol="ChevronRight24" Visibility="{Binding IsExpanded, Converter={StaticResource InverseBoolToVisibility}}" />
-                                            </Grid>
-                                        </ui:Button>
+                                            <ui:Button Width="32"
+                                                       Height="32"
+                                                       Padding="0"
+                                                       VerticalAlignment="Top"
+                                                       Appearance="Transparent"
+                                                       AutomationProperties.Name="Show or hide the files"
+                                                       BorderThickness="0"
+                                                       Command="{Binding DataContext.ViewModel.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                       CommandParameter="{Binding}">
+                                                <Grid>
+                                                    <ui:SymbolIcon Symbol="ChevronDown24" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
+                                                    <ui:SymbolIcon Symbol="ChevronRight24" Visibility="{Binding IsExpanded, Converter={StaticResource InverseBoolToVisibility}}" />
+                                                </Grid>
+                                            </ui:Button>
 
-                                        <CheckBox Grid.Column="1"
-                                                  MinWidth="0"
-                                                  Margin="4,4,4,0"
-                                                  VerticalAlignment="Top"
-                                                  AutomationProperties.Name="Include every file of this group"
-                                                  IsChecked="{Binding IsIncluded}" />
+                                            <CheckBox Grid.Column="1"
+                                                      MinWidth="0"
+                                                      Margin="4,4,4,0"
+                                                      VerticalAlignment="Top"
+                                                      AutomationProperties.Name="Include every file of this group"
+                                                      IsChecked="{Binding IsIncluded}" />
 
-                                        <StackPanel Grid.Column="2" Margin="4,4,12,0">
-                                            <ui:TextBlock FontTypography="BodyStrong"
-                                                          Text="{Binding TitleWithYear}"
-                                                          TextWrapping="Wrap" />
-                                            <WrapPanel Margin="0,4,0,0">
-                                                <Border Margin="0,0,10,0"
-                                                        Padding="8,1"
-                                                        VerticalAlignment="Center"
-                                                        Background="{DynamicResource SystemFillColorNeutralBackgroundBrush}"
-                                                        CornerRadius="10">
-                                                    <ui:TextBlock FontTypography="Caption" Text="{Binding KindLabel}" />
-                                                </Border>
-                                                <ui:ProgressRing Width="14"
-                                                                 Height="14"
-                                                                 Margin="0,0,8,0"
-                                                                 VerticalAlignment="Center"
-                                                                 IsIndeterminate="True"
-                                                                 Visibility="{Binding IsMatching, Converter={StaticResource BoolToVisibility}}" />
-                                                <ui:TextBlock VerticalAlignment="Center"
-                                                              Style="{StaticResource Caption}"
-                                                              Text="{Binding Summary}" />
+                                            <!-- The cover, small: posters 2:3, album covers square. -->
+                                            <Border Grid.Column="2"
+                                                    Width="36"
+                                                    Margin="4,0,8,0"
+                                                    VerticalAlignment="Top"
+                                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                    ClipToBounds="True"
+                                                    CornerRadius="4">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Height" Value="54" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAlbum}" Value="True">
+                                                                <Setter Property="Height" Value="36" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <Grid>
+                                                    <ui:SymbolIcon FontSize="16" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                                                        <ui:SymbolIcon.Style>
+                                                            <Style TargetType="ui:SymbolIcon">
+                                                                <Setter Property="Symbol" Value="Video24" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsAlbum}" Value="True">
+                                                                        <Setter Property="Symbol" Value="MusicNote224" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </ui:SymbolIcon.Style>
+                                                    </ui:SymbolIcon>
+                                                    <Image Source="{Binding PosterUrl, TargetNullValue={x:Null}}" Stretch="UniformToFill" />
+                                                </Grid>
+                                            </Border>
+
+                                            <StackPanel Grid.Column="3" Margin="0,4,12,0">
+                                                <ui:TextBlock FontTypography="BodyStrong"
+                                                              Text="{Binding TitleWithYear}"
+                                                              TextWrapping="Wrap" />
+                                                <WrapPanel Margin="0,4,0,0">
+                                                    <Border Margin="0,0,10,0"
+                                                            Padding="8,1"
+                                                            VerticalAlignment="Center"
+                                                            Background="{Binding KindLabel, Converter={StaticResource KindBrush}, ConverterParameter=Soft}"
+                                                            CornerRadius="10">
+                                                        <ui:TextBlock FontTypography="Caption"
+                                                                      FontWeight="SemiBold"
+                                                                      Foreground="{Binding KindLabel, Converter={StaticResource KindBrush}}"
+                                                                      Text="{Binding KindLabel}" />
+                                                    </Border>
+                                                    <ui:ProgressRing Width="14"
+                                                                     Height="14"
+                                                                     Margin="0,0,8,0"
+                                                                     VerticalAlignment="Center"
+                                                                     IsIndeterminate="True"
+                                                                     Visibility="{Binding IsMatching, Converter={StaticResource BoolToVisibility}}" />
+                                                    <ui:TextBlock VerticalAlignment="Center"
+                                                                  Style="{StaticResource Caption}"
+                                                                  Text="{Binding Summary}" />
+                                                </WrapPanel>
+                                                <ui:TextBlock Margin="0,4,0,0"
+                                                              FontTypography="Caption"
+                                                              Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                              Text="{Binding StateMessage}"
+                                                              TextWrapping="Wrap"
+                                                              Visibility="{Binding NeedsMatch, Converter={StaticResource BoolToVisibility}}" />
+                                            </StackPanel>
+
+                                            <WrapPanel Grid.Column="4" VerticalAlignment="Top">
+                                                <ComboBox MinWidth="190"
+                                                          Margin="0,0,8,0"
+                                                          AutomationProperties.Name="Episode numbering for this show"
+                                                          DisplayMemberPath="Label"
+                                                          ItemsSource="{Binding DataContext.ViewModel.NumberingChoices, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                          SelectedValue="{Binding Numbering}"
+                                                          SelectedValuePath="Value"
+                                                          ToolTip="These files are numbered from the first episode (anime). Convert them to seasons, or keep the numbers.">
+                                                    <ComboBox.Style>
+                                                        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <MultiDataTrigger>
+                                                                    <MultiDataTrigger.Conditions>
+                                                                        <Condition Binding="{Binding IsShow}" Value="True" />
+                                                                        <Condition Binding="{Binding HasAbsoluteNumbers}" Value="True" />
+                                                                    </MultiDataTrigger.Conditions>
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </MultiDataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ComboBox.Style>
+                                                </ComboBox>
+                                                <ui:Button Margin="0,0,8,0"
+                                                           Command="{Binding DataContext.ViewModel.RetryCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                           CommandParameter="{Binding}"
+                                                           Content="Retry"
+                                                           Icon="{ui:SymbolIcon ArrowClockwise24}"
+                                                           Visibility="{Binding IsFailed, Converter={StaticResource BoolToVisibility}}" />
+                                                <ui:Button Command="{Binding DataContext.ViewModel.FindAlbumCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                           CommandParameter="{Binding}"
+                                                           Visibility="{Binding IsAlbum, Converter={StaticResource BoolToVisibility}}">
+                                                    <ui:Button.Style>
+                                                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                                            <Setter Property="Content" Value="Change album" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding NeedsMatch}" Value="True">
+                                                                    <Setter Property="Content" Value="Find the album…" />
+                                                                    <Setter Property="Appearance" Value="Primary" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsMatching}" Value="True">
+                                                                    <Setter Property="IsEnabled" Value="False" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ui:Button.Style>
+                                                </ui:Button>
+                                                <ui:Button Command="{Binding DataContext.ViewModel.FindShowCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                           CommandParameter="{Binding}"
+                                                           Visibility="{Binding IsVideo, Converter={StaticResource BoolToVisibility}}">
+                                                    <ui:Button.Style>
+                                                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                                            <Setter Property="Content" Value="Change match" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding NeedsMatch}" Value="True">
+                                                                    <Setter Property="Content" Value="Find the show…" />
+                                                                    <Setter Property="Appearance" Value="Primary" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsMatching}" Value="True">
+                                                                    <Setter Property="IsEnabled" Value="False" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ui:Button.Style>
+                                                </ui:Button>
                                             </WrapPanel>
-                                            <ui:TextBlock Margin="0,4,0,0"
-                                                          FontTypography="Caption"
-                                                          Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                                          Text="{Binding StateMessage}"
-                                                          TextWrapping="Wrap"
-                                                          Visibility="{Binding NeedsMatch, Converter={StaticResource BoolToVisibility}}" />
-                                        </StackPanel>
-
-                                        <WrapPanel Grid.Column="3" VerticalAlignment="Top">
-                                            <ComboBox MinWidth="190"
-                                                      Margin="0,0,8,0"
-                                                      AutomationProperties.Name="Episode numbering for this show"
-                                                      DisplayMemberPath="Label"
-                                                      ItemsSource="{Binding DataContext.ViewModel.NumberingChoices, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                      SelectedValue="{Binding Numbering}"
-                                                      SelectedValuePath="Value"
-                                                      ToolTip="These files are numbered from the first episode (anime). Convert them to seasons, or keep the numbers.">
-                                                <ComboBox.Style>
-                                                    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <MultiDataTrigger>
-                                                                <MultiDataTrigger.Conditions>
-                                                                    <Condition Binding="{Binding IsShow}" Value="True" />
-                                                                    <Condition Binding="{Binding HasAbsoluteNumbers}" Value="True" />
-                                                                </MultiDataTrigger.Conditions>
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </MultiDataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </ComboBox.Style>
-                                            </ComboBox>
-                                            <ui:Button Margin="0,0,8,0"
-                                                       Command="{Binding DataContext.ViewModel.RetryCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                       CommandParameter="{Binding}"
-                                                       Content="Retry"
-                                                       Icon="{ui:SymbolIcon ArrowClockwise24}"
-                                                       Visibility="{Binding IsFailed, Converter={StaticResource BoolToVisibility}}" />
-                                            <ui:Button Command="{Binding DataContext.ViewModel.FindAlbumCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                       CommandParameter="{Binding}"
-                                                       Visibility="{Binding IsAlbum, Converter={StaticResource BoolToVisibility}}">
-                                                <ui:Button.Style>
-                                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                                                        <Setter Property="Content" Value="Change album" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding NeedsMatch}" Value="True">
-                                                                <Setter Property="Content" Value="Find the album…" />
-                                                                <Setter Property="Appearance" Value="Primary" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsMatching}" Value="True">
-                                                                <Setter Property="IsEnabled" Value="False" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </ui:Button.Style>
-                                            </ui:Button>
-                                            <ui:Button Command="{Binding DataContext.ViewModel.FindShowCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                       CommandParameter="{Binding}"
-                                                       Visibility="{Binding IsVideo, Converter={StaticResource BoolToVisibility}}">
-                                                <ui:Button.Style>
-                                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                                                        <Setter Property="Content" Value="Change match" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding NeedsMatch}" Value="True">
-                                                                <Setter Property="Content" Value="Find the show…" />
-                                                                <Setter Property="Appearance" Value="Primary" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsMatching}" Value="True">
-                                                                <Setter Property="IsEnabled" Value="False" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </ui:Button.Style>
-                                            </ui:Button>
-                                        </WrapPanel>
+                                        </Grid>
                                     </Grid>
+                                </Border>
+                                <!-- The files, on a rail of the kind's colour -->
+                                <Grid Margin="0,2,0,4" Visibility="{Binding Name.IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                                    <Rectangle Width="3"
+                                               Margin="0,2,0,2"
+                                               HorizontalAlignment="Left"
+                                               Fill="{Binding Name.KindLabel, Converter={StaticResource KindBrush}}"
+                                               IsHitTestVisible="False"
+                                               RadiusX="1.5"
+                                               RadiusY="1.5" />
+                                    <ItemsPresenter />
                                 </Grid>
-                            </Border>
-                            <ItemsPresenter Visibility="{Binding Name.IsExpanded, Converter={StaticResource BoolToVisibility}}" />
-                        </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
