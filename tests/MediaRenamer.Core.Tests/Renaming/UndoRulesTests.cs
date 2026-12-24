@@ -37,6 +37,18 @@ public class UndoRulesTests
     }
 
     [Fact]
+    public void A_folder_tag_waits_for_a_later_move_into_the_folder()
+    {
+        var tag = Journal("t", JournalAction.TagFolder, 0, @"E:\TV\Gotham", @"E:\TV\Gotham [tmdbid-60708]");
+        var move = Journal("m", JournalAction.Move, 1, @"C:\dl\Gotham - S01E05.mkv", @"E:\TV\Gotham [tmdbid-60708]\Season 01\Gotham - S01E05.mkv");
+
+        Assert.EndsWith("it put files into this folder.", UndoRules.WhyNot(tag, [tag, move]));
+
+        move.UndoneBy = "u";
+        Assert.Null(UndoRules.WhyNot(tag, [tag, move]));
+    }
+
+    [Fact]
     public void Undos_undone_batches_and_batches_that_changed_nothing_cannot_be_undone()
     {
         var undo = Journal("u", JournalAction.Undo, 0, "b", "a");

@@ -172,6 +172,29 @@ public class LibraryMovePlannerTests
         Assert.Equal(Path.Combine(Tv, "breaking bad", "Season 02", "Breaking Bad - S02E02.mkv"), plan.Jobs[0].File.TargetPath);
     }
 
+    [Fact]
+    public void An_existing_untagged_show_folder_is_offered_its_tag()
+    {
+        var disk = new FakeDisk();
+        disk.Folders[Tv] = ["Breaking Bad"];
+        disk.Folders[Path.Combine(Tv, "Breaking Bad")] = ["Season 1"];
+
+        var plan = LibraryMovePlanner.Plan([Episode(2), Episode(3)], Roots, new LibraryMoveOptions(), disk);
+
+        var folder = Assert.Single(plan.UntaggedFolders);
+        Assert.Equal((Path.Combine(Tv, "Breaking Bad"), Path.Combine(Tv, "Breaking Bad [tmdbid-1396]")), (folder.SourcePath, folder.TargetPath));
+    }
+
+    [Fact]
+    public void Tagged_and_new_folders_are_not_offered_a_tag()
+    {
+        var disk = new FakeDisk();
+        disk.Folders[Tv] = ["Breaking Bad (2008) [tmdbid-1396]"];
+
+        Assert.Empty(LibraryMovePlanner.Plan([Episode(2)], Roots, new LibraryMoveOptions(), disk).UntaggedFolders);
+        Assert.Empty(LibraryMovePlanner.Plan([Episode(2)], Roots, new LibraryMoveOptions(), new FakeDisk()).UntaggedFolders);
+    }
+
     private static readonly string Anime = Path.Combine(Path.GetTempPath(), "lib", "Animes");
     private static readonly Dictionary<LibraryKind, string> VideoRoots = new() { [LibraryKind.Tv] = Tv, [LibraryKind.Anime] = Anime };
 

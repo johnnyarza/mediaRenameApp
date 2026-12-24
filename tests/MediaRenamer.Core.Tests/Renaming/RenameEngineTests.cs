@@ -48,6 +48,36 @@ public sealed class RenameEngineTests : IDisposable
     private static readonly TagEdit TagsBefore = new(new Dictionary<TagField, string?> { [TagField.Title] = null, [TagField.Track] = null });
 
     [Fact]
+    public void A_show_folder_gets_its_tag_whole_and_undo_gives_it_its_old_name_back()
+    {
+        Create(Path.Combine("Gotham", "Season 01", "Gotham - S01E01 - Pilot.mkv"));
+
+        var journal = _engine.Start([new RenameJob(new PlannedRename(Tv("Gotham"), Tv("Gotham [tmdbid-60708]")))], JournalAction.TagFolder);
+
+        Assert.Equal(JournalState.Done, journal.State);
+        Assert.True(File.Exists(Tv(Path.Combine("Gotham [tmdbid-60708]", "Season 01", "Gotham - S01E01 - Pilot.mkv"))));
+        Assert.False(Directory.Exists(Tv("Gotham")));
+
+        _engine.Undo(journal);
+
+        Assert.True(File.Exists(Tv(Path.Combine("Gotham", "Season 01", "Gotham - S01E01 - Pilot.mkv"))));
+        Assert.False(Directory.Exists(Tv("Gotham [tmdbid-60708]")));
+    }
+
+    [Fact]
+    public void A_folder_tag_never_goes_over_a_folder_already_called_that()
+    {
+        Create(Path.Combine("Gotham", "a.mkv"));
+        Create(Path.Combine("Gotham [tmdbid-60708]", "b.mkv"));
+
+        var journal = _engine.Start([new RenameJob(new PlannedRename(Tv("Gotham"), Tv("Gotham [tmdbid-60708]")))], JournalAction.TagFolder);
+
+        Assert.Equal(EntryState.Failed, Assert.Single(journal.Entries).State);
+        Assert.True(File.Exists(Tv(Path.Combine("Gotham", "a.mkv"))));
+        Assert.True(File.Exists(Tv(Path.Combine("Gotham [tmdbid-60708]", "b.mkv"))));
+    }
+
+    [Fact]
     public void Music_tags_are_written_after_the_rename_and_undo_writes_the_old_ones_back()
     {
         var tags = new FakeTagWriter();

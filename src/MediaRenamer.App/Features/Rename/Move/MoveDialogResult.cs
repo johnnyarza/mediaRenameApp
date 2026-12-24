@@ -1,4 +1,5 @@
 using MediaRenamer.Core.Library;
+using MediaRenamer.Core.Planning;
 
 namespace MediaRenamer.App.Features.Rename.Move;
 
@@ -12,4 +13,8 @@ public sealed record MoveDialogResult(
     LibraryMoveOptions Options,
     bool DeleteEmptySourceFolders,
     bool Remember,
-    bool FromWatchFolder = false);
+    bool FromWatchFolder = false)
+{
+    /// <summary>"Add the id tag to the folder name": existing show or movie folders to rename before the move.</summary>
+    public IReadOnlyList<PlannedRename> TagFolders { get; init; } = [];
+}

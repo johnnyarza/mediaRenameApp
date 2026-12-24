@@ -1,3 +1,4 @@
+using MediaRenamer.Core.Planning;
 using MediaRenamer.Core.Renaming;
 
 namespace MediaRenamer.Core.Library;
@@ -11,4 +12,11 @@ public sealed record LibraryMovePlan(
     IReadOnlyList<RenameJob> Jobs,
     IReadOnlyList<string> AlreadyThere,
     IReadOnlyList<string> Skipped,
-    IReadOnlyList<PreviewLine> Preview);
+    IReadOnlyList<PreviewLine> Preview)
+{
+    /// <summary>
+    /// Show and movie folders already in the library without an id tag that the files go into ("TvShows\Gotham"), each
+    /// with the name it would have with its tag ("Gotham [tmdbid-1860]"), for "Add the TMDB id to the folder name".
+    /// </summary>
+    public IReadOnlyList<PlannedRename> UntaggedFolders { get; init; } = [];
+}

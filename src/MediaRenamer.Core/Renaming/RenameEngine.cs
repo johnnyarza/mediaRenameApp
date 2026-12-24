@@ -258,7 +258,7 @@ public sealed class RenameEngine
                 }
             }
 
-            if (entry.TempPath.Length > 0 && File.Exists(entry.TempPath))
+            if (entry.TempPath.Length > 0 && Exists(entry.TempPath))
             {
                 if (TryMove(entry.TempPath, entry.SourcePath, out _))
                 {
@@ -270,7 +270,7 @@ public sealed class RenameEngine
                     Fail(entry, InterruptedError, $"The file is still called {Path.GetFileName(entry.TempPath)}: its original name is taken.");
                 }
             }
-            else if (!File.Exists(entry.SourcePath) && File.Exists(entry.TargetPath))
+            else if (!Exists(entry.SourcePath) && Exists(entry.TargetPath))
             {
                 entry.State = EntryState.Done; // It got its new name before the journal was saved.
             }
@@ -285,6 +285,9 @@ public sealed class RenameEngine
         TrySave(journal);
         return putBack;
     }
+
+    /// <summary>A file, or a folder for <see cref="JournalAction.TagFolder"/>.</summary>
+    private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
     /// <summary>Phase 1: the video, then its sidecars, to temporary names.</summary>
     private static void ToTemp(RenameJournal journal, IGrouping<int, JournalEntry> job)
@@ -584,10 +587,24 @@ public sealed class RenameEngine
         }
     }
 
+    /// <summary>Moves a file, or a whole folder (<see cref="JournalAction.TagFolder"/>); never over anything already there.</summary>
     private static bool TryMove(string from, string to, out (string Error, string Hint) error)
     {
         try
         {
+            if (Directory.Exists(from))
+            {
+                if (Directory.Exists(to) || File.Exists(to))
+                {
+                    error = ("A folder with the new name is already there.", "Nothing was overwritten. Rename or remove that folder, then choose Retry failed.");
+                    return false;
+                }
+
+                Directory.Move(from, to);
+                error = default;
+                return true;
+            }
+
             File.Move(from, to, overwrite: false);
             error = default;
             return true;

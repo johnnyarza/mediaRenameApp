@@ -164,6 +164,21 @@
                           Text="Off for files from the watch folder: it stays where it is, for the next downloads."
                           TextWrapping="Wrap"
                           Visibility="{Binding FromWatchFolder, Converter={StaticResource BoolToVisibility}}" />
+            <CheckBox Margin="0,4,0,0"
+                      IsChecked="{Binding TagFolders}"
+                      Visibility="{Binding HasUntaggedFolders, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <ui:TextBlock Text="Add the id tag to the folder name" />
+                    <ui:TextBlock FontTypography="Caption"
+                                  FontFamily="{StaticResource CodeFont}"
+                                  Text="{Binding UntaggedFoldersText}"
+                                  TextWrapping="Wrap" />
+                    <ui:TextBlock FontTypography="Caption"
+                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                  Text="So Jellyfin matches it exactly. Jellyfin sees the renamed folder at its next scan; watched status normally follows the TMDB id, and the tracker syncs it again. Undo is in History."
+                                  TextWrapping="Wrap" />
+                </StackPanel>
+            </CheckBox>
         </StackPanel>
 
         <ui:TextBlock Margin="0,12,0,4" FontTypography="BodyStrong" Text="If a file with the same name is already there" />

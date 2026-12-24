@@ -25,6 +25,7 @@ public sealed class HistoryItem
             JournalAction.Rename when allUnchanged => $"{files} already named, ready to move",
             JournalAction.Move => $"{files} moved into the library",
             JournalAction.Undo => $"Undo: {files} put back",
+            JournalAction.TagFolder => done == 1 ? "TMDB id added to 1 folder" : $"TMDB id added to {done} folders",
             _ => $"{files} renamed",
         };
 

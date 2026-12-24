@@ -11,4 +11,10 @@ public enum JournalAction
 
     /// <summary>Files of an earlier batch were put back (<see cref="RenameJournal.UndoOf"/>).</summary>
     Undo,
+
+    /// <summary>
+    /// Show or movie folders already in the library got their id tag ("Gotham" became "Gotham [tmdbid-1860]"). The entries
+    /// are folders, renamed whole like files.
+    /// </summary>
+    TagFolder,
 }

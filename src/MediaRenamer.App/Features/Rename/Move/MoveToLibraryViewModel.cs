@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaRenamer.Core.Library;
+using MediaRenamer.Core.Planning;
 using MediaRenamer.Core.Settings;
 using MediaRenamer.Core.Tracking;
 
@@ -83,7 +84,32 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
     [ObservableProperty]
     private string _moveButtonText = "Move";
 
-    public bool CanMove => !IsWorkingOut && Problem is null && MoveCount > 0;
+    public bool CanMove => !IsWorkingOut && Problem is null && (MoveCount > 0 || (TagFolders && UntaggedFolders.Count > 0));
+
+    /// <summary>Show or movie folders already in the library without an id tag, that the files go into.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanMove), nameof(HasUntaggedFolders), nameof(UntaggedFoldersText))]
+    private IReadOnlyList<PlannedRename> _untaggedFolders = [];
+
+    public bool HasUntaggedFolders => UntaggedFolders.Count > 0;
+
+    /// <summary>"Gotham → Gotham [tmdbid-60708]", one line per folder.</summary>
+    public string UntaggedFoldersText => string.Join(
+        Environment.NewLine, UntaggedFolders.Select(f => $"{Path.GetFileName(f.SourcePath)} \u2192 {Path.GetFileName(f.TargetPath)}"));
+
+    /// <summary>"Add the id tag to the folder name": off unless chosen, as it renames a folder Jellyfin already knows.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanMove))]
+    private bool _tagFolders;
+
+    partial void OnTagFoldersChanged(bool value) => UpdateButtonText();
+
+    private void UpdateButtonText() => MoveButtonText = MoveCount switch
+    {
+        0 when TagFolders => UntaggedFolders.Count == 1 ? "Rename the folder" : "Rename the folders",
+        1 => "Move 1 file",
+        _ => $"Move {MoveCount} files",
+    };
 
     /// <summary>The "Move subtitles and .nfo files too" option is only shown when there are some.</summary>
     public bool HasSidecars { get; }
@@ -161,7 +187,10 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
         Options,
         DeleteEmptySourceFolders && !FromWatchFolder,
         Remember,
-        FromWatchFolder);
+        FromWatchFolder)
+    {
+        TagFolders = TagFolders ? UntaggedFolders : [],
+    };
 
     private LibraryMoveOptions Options => new(MoveSidecars, IfFileExists);
 
@@ -188,7 +217,8 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
         TreeMessage = problem ?? (plan is { Jobs.Count: 0 } ? "Nothing to move: the files are already there. Choose Keep both or Replace it below to move them anyway." : null);
         Preview = plan?.Preview ?? [];
         MoveCount = plan?.Jobs.Count ?? 0;
-        MoveButtonText = MoveCount == 1 ? "Move 1 file" : $"Move {MoveCount} files";
+        UntaggedFolders = plan?.UntaggedFolders ?? [];
+        UpdateButtonText();
         var already = plan?.AlreadyThere.Count ?? 0;
         AlreadyThereNote = already switch
         {

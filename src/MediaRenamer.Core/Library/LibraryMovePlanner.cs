@@ -28,6 +28,7 @@ public static class LibraryMovePlanner
         var alreadyThere = new List<string>();
         var skipped = new List<string>();
         var tree = new Node(string.Empty, isNew: false);
+        var untagged = new List<PlannedRename>();
 
         foreach (var item in items)
         {
@@ -38,6 +39,11 @@ public static class LibraryMovePlanner
 
             root = RootFor(item, root.TrimEnd('\\', '/'), roots, disk);
             var (folder, folderChain) = FolderFor(item, root, disk);
+            if (UntaggedFolder(item, root, folderChain) is { } toTag && !untagged.Any(u => comparer.Equals(u.SourcePath, toTag.SourcePath)))
+            {
+                untagged.Add(toTag);
+            }
+
             var target = Path.Combine(folder, Path.GetFileName(item.VideoPath));
             var replace = false;
 
@@ -97,7 +103,26 @@ public static class LibraryMovePlanner
             Render(root, string.Empty, preview);
         }
 
-        return new LibraryMovePlan(jobs, alreadyThere, skipped, preview);
+        return new LibraryMovePlan(jobs, alreadyThere, skipped, preview) { UntaggedFolders = untagged };
+    }
+
+    /// <summary>The show or movie folder the item goes into, when it is already there and has no id tag: with its tagged name.</summary>
+    private static PlannedRename? UntaggedFolder(LibraryItem item, string root, List<(string Name, bool IsNew)> chain)
+    {
+        if (item.Kind == LibraryKind.Music || chain.Count == 0 || chain[0].IsNew)
+        {
+            return null;
+        }
+
+        var name = chain[0].Name;
+        if (LibraryFolderMatcher.IdTag(name) is not null || LibraryFolderMatcher.OtherIdTag(name) is not null
+            || (item.TmdbId == 0 && item.OtherFolderId is null))
+        {
+            return null;
+        }
+
+        var tagged = MediaNamer.WithTag(name.Trim(), item.OtherFolderId ?? FolderId.Tmdb(item.TmdbId));
+        return new PlannedRename(Path.Combine(root, name), Path.Combine(root, tagged));
     }
 
     /// <summary>

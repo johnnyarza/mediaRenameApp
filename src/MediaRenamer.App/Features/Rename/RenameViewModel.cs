@@ -476,7 +476,7 @@ public sealed partial class RenameViewModel : ObservableObject
 
             if (!_groupsByKey.TryGetValue(key, out var group))
             {
-                group = new RenameGroup(key, kind, title, year);
+                group = new RenameGroup(key, kind, title, year) { EastAsianIsAnime = _settings.Current.Anime.EastAsianAnimationIsAnime };
                 group.PropertyChanged += OnGroupPropertyChanged;
                 _groupsByKey[key] = group;
                 Groups.Add(group);
@@ -1240,8 +1240,31 @@ public sealed partial class RenameViewModel : ObservableObject
         SaveMoveChoice(choice);
         if (choice.Move)
         {
-            await MoveAsync(items, choice.Roots, choice.Options, choice.DeleteEmptySourceFolders);
+            var tagged = choice.TagFolders.Count > 0 && await TagFoldersAsync(choice.TagFolders);
+            await MoveAsync(items, choice.Roots, choice.Options, choice.DeleteEmptySourceFolders, tagged: tagged);
         }
+    }
+
+    /// <summary>
+    /// "Add the id tag to the folder name": renames the show or movie folders, as one batch in History (Undo gives them
+    /// their old names back). The move after it finds them by their tag.
+    /// </summary>
+    /// <returns>True when every folder got its tag.</returns>
+    private async Task<bool> TagFoldersAsync(IReadOnlyList<PlannedRename> folders)
+    {
+        var jobs = folders.Select(f => new RenameJob(f)).ToList();
+        if (await RunEngineAsync(() => _engine.Start(jobs, JournalAction.TagFolder), "Adding the id to the folder name…", "No folder was renamed") is not { } journal)
+        {
+            return false;
+        }
+
+        if (journal.Entries.FirstOrDefault(e => e.State != EntryState.Done) is { } failed)
+        {
+            ShowError("The folder kept its name", $"{Path.GetFileName(failed.SourcePath)}: {failed.Error} The files go into it as it is.");
+            return false;
+        }
+
+        return true;
     }
 
     private bool CanMoveToLibrary() => !Blocked && Result?.CanMove == true;
@@ -1297,7 +1320,8 @@ public sealed partial class RenameViewModel : ObservableObject
         IReadOnlyDictionary<LibraryKind, string> roots,
         LibraryMoveOptions options,
         bool deleteEmptySourceFolders,
-        RenameJournal? renamed = null)
+        RenameJournal? renamed = null,
+        bool tagged = false)
     {
         LibraryMovePlan plan;
         BusyText = "Moving into the library…";
@@ -1314,6 +1338,17 @@ public sealed partial class RenameViewModel : ObservableObject
         finally
         {
             IsRenaming = false;
+        }
+
+        if (plan.Jobs.Count == 0 && tagged)
+        {
+            _snackbar.Show(
+                "Id added to the folder name",
+                "The files were already there. Jellyfin sees the renamed folder at its next library scan; Undo is in History.",
+                ControlAppearance.Success,
+                new SymbolIcon(SymbolRegular.CheckmarkCircle24),
+                TimeSpan.FromSeconds(6));
+            return null;
         }
 
         if (plan.Jobs.Count == 0)

@@ -29,13 +29,20 @@ public static class UndoRules
             return "No file was changed, so there is nothing to undo.";
         }
 
-        // A later batch took these files further (renamed, then moved into the library): that one goes back first.
+        // A later batch took these files further (renamed, then moved into the library): that one goes back first. After a
+        // folder got its tag, a later batch that put files inside it goes back first too, or its paths would no longer be.
         var later = all
             .Where(j => j.Id != journal.Id && j.Action != JournalAction.Undo && j.UndoneBy is null && j.CreatedAt > journal.CreatedAt)
             .OrderBy(j => j.CreatedAt)
-            .FirstOrDefault(j => j.Entries.Any(e => e.State == EntryState.Done && targets.Contains(e.SourcePath)));
+            .FirstOrDefault(j => j.Entries.Any(e => e.State == EntryState.Done
+                && (targets.Contains(e.SourcePath) || (journal.Action == JournalAction.TagFolder && targets.Any(t => IsInside(e.TargetPath, t))))));
         return later is null
             ? null
-            : $"Undo the later {(later.Action == JournalAction.Move ? "move" : "rename")} of {later.CreatedAt:d MMM, HH:mm} first: it took these files further.";
+            : journal.Action == JournalAction.TagFolder
+                ? $"Undo the later {(later.Action == JournalAction.Move ? "move" : "rename")} of {later.CreatedAt:d MMM, HH:mm} first: it put files into this folder."
+                : $"Undo the later {(later.Action == JournalAction.Move ? "move" : "rename")} of {later.CreatedAt:d MMM, HH:mm} first: it took these files further.";
     }
+
+    private static bool IsInside(string path, string folder) =>
+        path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 }
