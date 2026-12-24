@@ -189,9 +189,20 @@ public sealed partial class RenameResult : ObservableObject
         MoveButtonText = done == 1 ? "Move 1 file into library…" : $"Move {done} files into library…";
 
         Rows.Clear();
+        string? lastFolder = null;
         foreach (var path in _leftInPlace)
         {
-            Rows.Add(new ResultRow(EntryState.Skipped, Path.GetFileName(path), "Already in the library: left where it is.", null, null));
+            var name = Path.GetFileName(path);
+            var folder = Path.GetDirectoryName(path);
+            Rows.Add(new ResultRow(EntryState.Skipped, name, "Already in the library: left where it is.", null, null)
+            {
+                Before = [new DiffPart(name, false)],
+                After = [new DiffPart(name, false)],
+                FolderHeading = string.Equals(folder, lastFolder, StringComparison.OrdinalIgnoreCase) ? null : "Folder for both: " + NameDiff.ShortFolder(folder),
+                SourcePath = path,
+                TargetPath = path,
+            });
+            lastFolder = folder;
         }
 
         foreach (var entry in entries.OrderBy(e => Rank(e.State)))
@@ -200,23 +211,43 @@ public sealed partial class RenameResult : ObservableObject
                 ? string.Equals(Path.GetExtension(entry.SourcePath), ".nfo", StringComparison.OrdinalIgnoreCase) ? "Info" : "Subtitle"
                 : null;
             var details = entry.State == EntryState.Done
-                ? Journal.Action switch
-                {
-                    JournalAction.Move => $"in {Path.GetDirectoryName(entry.TargetPath)}",
-                    JournalAction.Undo => $"back in {Path.GetDirectoryName(entry.TargetPath)}",
-                    _ when entry.IsUnchanged => entry.TagsWritten ? "already had this name; tags written" : "already had this name",
-                    _ => $"from {Path.GetFileName(entry.SourcePath)}",
-                }
+                ? entry.IsUnchanged && Journal.Action == JournalAction.Rename
+                    ? entry.TagsWritten ? "Already had this name; tags written." : "Already had this name."
+                    : null
                 : entry.Error ?? "Not renamed.";
             if (entry.State == EntryState.Done && entry.TagError is { } tagError)
             {
-                details = $"{details}. Its tags couldn't be written: {tagError}";
+                details = $"{details} Its tags couldn't be written: {tagError}".TrimStart();
             }
             var hint = entry.State == EntryState.Done
                 ? entry.BackupPath is null ? null : "Replaced the file that was there; the old one is kept until this batch leaves History."
                 : entry.Hint;
+
+            var (before, after) = NameDiff.Compare(Path.GetFileName(entry.SourcePath), Path.GetFileName(entry.TargetPath));
+            var fromFolder = Path.GetDirectoryName(entry.SourcePath);
+            var toFolder = Path.GetDirectoryName(entry.TargetPath);
+            var sameFolder = string.Equals(fromFolder, toFolder, StringComparison.OrdinalIgnoreCase);
+            var (beforeFolder, afterFolder) = sameFolder
+                ? ([], [])
+                : NameDiff.Compare(NameDiff.ShortFolder(fromFolder), NameDiff.ShortFolder(toFolder));
+            string? heading = null;
+            if (sameFolder && !string.Equals(fromFolder, lastFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                heading = "Folder for both: " + NameDiff.ShortFolder(fromFolder);
+            }
+            lastFolder = sameFolder ? fromFolder : null;
+
             Rows.Add(new ResultRow(
-                entry.State, Path.GetFileName(entry.TargetPath), details, hint, kind, Journal.Action, entry.IsUnchanged && Journal.Action == JournalAction.Rename));
+                entry.State, Path.GetFileName(entry.TargetPath), details, hint, kind, Journal.Action, entry.IsUnchanged && Journal.Action == JournalAction.Rename)
+            {
+                Before = before,
+                After = after,
+                BeforeFolder = beforeFolder,
+                AfterFolder = afterFolder,
+                FolderHeading = heading,
+                SourcePath = entry.SourcePath,
+                TargetPath = entry.TargetPath,
+            });
         }
     }
 
