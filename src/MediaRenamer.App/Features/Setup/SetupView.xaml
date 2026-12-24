@@ -1,0 +1,111 @@
+<!-- First-run setup, shown over the whole window until the user presses Start. -->
+<UserControl x:Class="MediaRenamer.App.Features.Setup.SetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:MediaRenamer.App.Features.Setup"
+             xmlns:sections="clr-namespace:MediaRenamer.App.Features.Settings.Sections"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance local:SetupViewModel, IsDesignTimeCreatable=False}"
+             d:DesignWidth="1000"
+             d:DesignHeight="760"
+             Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <UserControl.Resources>
+        <Style x:Key="StepNumber" TargetType="Border">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style x:Key="Caption" TargetType="ui:TextBlock">
+            <Setter Property="FontTypography" Value="Caption" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="760" Margin="28,32,28,28">
+            <Image Width="64"
+                      Height="64"
+                      Margin="0,0,0,12"
+                      HorizontalAlignment="Left"
+                      Source="{StaticResource AppIconImage}" />
+            <ui:TextBlock FontTypography="Title" Text="Welcome to Media Renamer" />
+            <ui:TextBlock Margin="0,4,0,24"
+                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                          Text="Two quick steps. You can change both later in Settings."
+                          TextWrapping="Wrap" />
+
+            <!-- Step 1 -->
+            <ui:Card Margin="0,0,0,16" Padding="20">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource StepNumber}">
+                        <TextBlock HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                   Text="1" />
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <ui:TextBlock Margin="0,3,0,8" FontTypography="BodyStrong" Text="Connect to TMDB (required)" />
+                        <sections:TmdbKeySection DataContext="{Binding TmdbKey}" />
+                    </StackPanel>
+                </Grid>
+            </ui:Card>
+
+            <!-- Step 2 -->
+            <ui:Card Margin="0,0,0,24" Padding="20">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource StepNumber}">
+                        <TextBlock HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                   Text="2" />
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <ui:TextBlock Margin="0,3,0,4" FontTypography="BodyStrong" Text="Library folders (optional)" />
+                        <ui:TextBlock Margin="0,0,0,12"
+                                      Text="Where files go when you choose to move them after renaming. Point these at your Jellyfin libraries."
+                                      TextWrapping="Wrap" />
+                        <sections:LibraryFoldersSection DataContext="{Binding Library}" />
+                    </StackPanel>
+                </Grid>
+            </ui:Card>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:TextBlock Margin="0,0,16,0"
+                              VerticalAlignment="Center"
+                              Style="{StaticResource Caption}"
+                              Text="This product uses the TMDB API but is not endorsed or certified by TMDB." />
+                <ui:Button Grid.Column="1"
+                           MinWidth="120"
+                           Appearance="Primary"
+                           Command="{Binding StartCommand}"
+                           Content="Start" />
+            </Grid>
+            <ui:TextBlock Margin="0,8,0,0"
+                          HorizontalAlignment="Right"
+                          Style="{StaticResource Caption}"
+                          Text="Save a TMDB key to continue."
+                          Visibility="{Binding TmdbKey.HasSavedKey, Converter={StaticResource InverseBoolToVisibility}}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

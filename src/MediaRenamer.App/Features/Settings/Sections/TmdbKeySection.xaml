@@ -1,0 +1,54 @@
+<!-- Enter, check and save the TMDB key. DataContext: TmdbKeyViewModel. Used in Settings and in the first-run setup. -->
+<UserControl x:Class="MediaRenamer.App.Features.Settings.Sections.TmdbKeySection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:settings="clr-namespace:MediaRenamer.App.Features.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance settings:TmdbKeyViewModel, IsDesignTimeCreatable=False}">
+    <StackPanel>
+        <ui:TextBlock Margin="0,0,0,4"
+                      Text="Episode and movie titles come from The Movie Database (TMDB). Paste the API key or the API read access token from your free TMDB account. It is stored encrypted, readable only by your Windows user."
+                      TextWrapping="Wrap" />
+        <ui:HyperlinkButton Margin="-11,0,0,8"
+                            Content="Get a free key on themoviedb.org"
+                            NavigateUri="{Binding ApiSettingsUri}" />
+
+        <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="560" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:PasswordBox AutomationProperties.Name="TMDB API key"
+                            Password="{Binding Key, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="API key or read access token" />
+            <ui:Button Grid.Column="1"
+                       MinWidth="96"
+                       Margin="8,0,0,0"
+                       Appearance="Primary"
+                       Command="{Binding SaveCommand}"
+                       Content="Save" />
+            <ui:Button Grid.Column="2"
+                       Margin="8,0,0,0"
+                       Command="{Binding RemoveCommand}"
+                       Content="Remove"
+                       Visibility="{Binding HasSavedKey, Converter={StaticResource BoolToVisibility}}" />
+        </Grid>
+
+        <ui:ProgressRing Width="20"
+                         Height="20"
+                         Margin="0,0,0,8"
+                         HorizontalAlignment="Left"
+                         IsIndeterminate="True"
+                         Visibility="{Binding SaveCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+
+        <ui:InfoBar Title="{Binding StatusTitle}"
+                    IsClosable="True"
+                    IsOpen="{Binding IsStatusOpen, Mode=TwoWay}"
+                    Message="{Binding StatusMessage}"
+                    Severity="{Binding StatusSeverity}" />
+    </StackPanel>
+</UserControl>

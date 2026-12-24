@@ -1,0 +1,43 @@
+namespace MediaRenamer.Core.Tracking;
+
+/// <summary>What the app says about a <see cref="TrackerHealth"/>: the line in the menu and the note in the Move dialog.</summary>
+public static class TrackerHealthText
+{
+    /// <summary>Short line at the bottom of the menu; null when there is nothing to say.</summary>
+    public static string? MenuLabel(TrackerHealth health) => health switch
+    {
+        TrackerHealth.NotSetUp => "Tracker not set up",
+        TrackerHealth.KeyNeeded => "Tracker key needed",
+        TrackerHealth.Unreachable => "Tracker offline",
+        TrackerHealth.JellyfinNotConnected => "Jellyfin not connected",
+        _ => null,
+    };
+
+    /// <summary>The menu line's tooltip: what it means and where to fix it.</summary>
+    public static string? MenuToolTip(TrackerHealth health) => health switch
+    {
+        TrackerHealth.NotSetUp => "No tracker server is set up. Optional: it keeps track of your library and watched episodes. Click to set it up.",
+        TrackerHealth.KeyNeeded => "The tracker server needs its access key on this PC. Click to enter it.",
+        TrackerHealth.Unreachable => "Can't reach the tracker server. It may be off, or you're away from home. Click to check the address.",
+        TrackerHealth.JellyfinNotConnected => "The tracker isn't signed in to Jellyfin, so watched episodes aren't synced. Click to sign in.",
+        _ => null,
+    };
+
+    /// <summary>Note in the Move dialog: what the missing link means for this move. Null when all is well or not known.</summary>
+    public static string? MoveNote(TrackerHealth health) => health switch
+    {
+        TrackerHealth.NotSetUp =>
+            "No tracker server is set up, so shows you added by hand aren't checked and watched episodes aren't protected during the move. Set one up in Settings → Tracker server.",
+        TrackerHealth.KeyNeeded =>
+            "The tracker server needs its access key on this PC, so shows you added by hand aren't checked. Enter it in Settings → Tracker server.",
+        TrackerHealth.Unreachable =>
+            "Can't reach the tracker server, so shows you added by hand aren't checked. The tracker catches up with this move at its next scan.",
+        TrackerHealth.JellyfinNotConnected =>
+            "The tracker isn't signed in to Jellyfin, so watched episodes aren't synced or protected during the move. Sign in under Settings → Tracker server.",
+        _ => null,
+    };
+
+    /// <summary>True when the state is worth a warning colour (something set up has stopped working).</summary>
+    public static bool IsProblem(TrackerHealth health) =>
+        health is TrackerHealth.KeyNeeded or TrackerHealth.Unreachable or TrackerHealth.JellyfinNotConnected;
+}

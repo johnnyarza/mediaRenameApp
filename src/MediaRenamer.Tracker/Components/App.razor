@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#1c1c1c" />
+    <base href="/" />
+    @* Home-screen app: Android reads the manifest; iOS reads the apple-* lines (it opens full screen from its icon). *@
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tracker" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <ResourcePreloader />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <HeadOutlet @rendermode="PageRenderMode" />
+</head>
+
+<body class="@(IsInApp ? "in-app" : null)">
+    <Routes @rendermode="PageRenderMode" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    // The sign-in page is a plain form (it sets the cookie); everything else is interactive.
+    private IComponentRenderMode? PageRenderMode => HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+
+    // Inside the desktop app (its browser adds this mark): the app has its own navigation, so ours becomes tabs on top.
+    private bool IsInApp => HttpContext.Request.Headers.UserAgent.ToString().Contains("MediaRenamerApp", StringComparison.Ordinal);
+}

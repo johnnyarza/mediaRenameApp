@@ -1,0 +1,68 @@
+# Media Renamer tracker on the home server (OMV), next to Jellyfin.
+# 1. Copy this file and .env.example to a folder on the server, rename .env.example to .env and fill it in.
+# 2. Change the media paths on the left of each ":" to where your library is on the server.
+# 3. Run: docker compose up -d
+services:
+  tracker:
+    image: ghcr.io/johnnyarza/media-renamer-tracker:latest
+    container_name: media-renamer-tracker
+    restart: unless-stopped
+    ports:
+      - "8085:8080" # The desktop app connects to http://<server-ip>:8085
+    environment:
+      Tracker__AccessKey: ${TRACKER_ACCESS_KEY:?Set TRACKER_ACCESS_KEY in .env}
+      Tracker__TmdbApiKey: ${TMDB_API_KEY:-}
+      Tracker__TvFolder: /media/TvShows
+      Tracker__AnimeFolder: /media/Anime
+      Tracker__MovieFolder: /media/Movies
+      Tracker__ScanIntervalHours: "6" # Library scan at start and every 6 hours
+      Tracker__JellyfinSyncMinutes: "15" # Watched-state sync with Jellyfin (sign in from the app: Settings > Tracker server)
+      TZ: Etc/UTC # Your time zone (e.g. Europe/Madrid), so "today" for air dates is your day
+    volumes:
+      - tracker-data:/data
+      # Read-only: the tracker only reads the library; the desktop app renames and moves files.
+      - /srv/dev-disk-by-uuid-CHANGE-ME/appData/Media/TvShows:/media/TvShows:ro
+      - /srv/dev-disk-by-uuid-CHANGE-ME/appData/Media/Anime:/media/Anime:ro
+      - /srv/dev-disk-by-uuid-CHANGE-ME/appData/Media/Movies:/media/Movies:ro
+
+  # Phone notifications (optional). The ntfy Android app subscribes to http://<server-ip>:8090 and a topic of your
+  # choice; in the tracker: Settings > Notifications, server http://<server-ip>:8090 and the same topic.
+  ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: ntfy
+    restart: unless-stopped
+    command: serve
+    ports:
+      - "8090:80"
+    environment:
+      NTFY_BASE_URL: http://CHANGE-ME-server-ip:8090 # The server's LAN address (away from home too, over a VPN such as WireGuard)
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db # Keeps messages for 12 hours, so a phone that was offline still gets them
+      TZ: Etc/UTC
+    volumes:
+      # With your other app data (Docker creates the folder if it is missing; ntfy runs as root, so it can write there).
+      - /srv/dev-disk-by-uuid-CHANGE-ME/appData/ntfy:/var/cache/ntfy
+
+  # HTTPS for the tracker's pages (optional), so a phone can add it to the home screen as a full-screen app. Uses a free
+  # DuckDNS name pointing at the server's LAN address; nothing is opened to the internet. Set TRACKER_DOMAIN and
+  # DUCKDNS_TOKEN in .env, then open https://<TRACKER_DOMAIN>:8443 (README: "HTTPS for the tracker"). The desktop app can
+  # keep using http://<server-ip>:8085. Remove this service if you don't want HTTPS.
+  caddy:
+    image: ghcr.io/johnnyarza/media-renamer-caddy:latest
+    container_name: media-renamer-caddy
+    restart: unless-stopped
+    depends_on:
+      - tracker
+    ports:
+      - "8443:8443" # Not 443: OMV's own web page may already use it
+    environment:
+      TRACKER_DOMAIN: ${TRACKER_DOMAIN:?Set TRACKER_DOMAIN in .env (e.g. my-tracker.duckdns.org)}
+      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:?Set DUCKDNS_TOKEN in .env}
+      HTTPS_PORT: "8443" # The same port on both sides of "ports" above
+    volumes:
+      - caddy-data:/data # The certificate and its key, kept across updates
+      - caddy-config:/config
+
+volumes:
+  tracker-data:
+  caddy-data:
+  caddy-config:

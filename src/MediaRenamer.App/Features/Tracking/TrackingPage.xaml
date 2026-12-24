@@ -1,0 +1,61 @@
+<Page x:Class="MediaRenamer.App.Features.Tracking.TrackingPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+      xmlns:local="clr-namespace:MediaRenamer.App.Features.Tracking"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance local:TrackingPage, IsDesignTimeCreatable=False}"
+      d:DesignWidth="1000"
+      d:DesignHeight="700"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      Title="Tracker">
+
+    <Page.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </Page.Resources>
+
+    <Grid>
+        <!-- The tracker's pages. Hidden (not removed) while a message is shown, so it keeps its place. -->
+        <wv2:WebView2 x:Name="Browser"
+                      DefaultBackgroundColor="#1C1C1C"
+                      AutomationProperties.Name="Tracker pages" />
+
+        <!-- Not set up yet -->
+        <Border x:Name="NotSetUp" Background="{DynamicResource ApplicationBackgroundBrush}" Visibility="Collapsed">
+            <StackPanel MaxWidth="460" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ui:SymbolIcon Symbol="CalendarLtr24" FontSize="40" HorizontalAlignment="Left" />
+                <ui:TextBlock Margin="0,12,0,0" FontTypography="Subtitle" Text="Connect the tracker first" />
+                <ui:TextBlock Margin="0,8,0,16"
+                              TextWrapping="Wrap"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Text="The tracker runs on your server next to Jellyfin and keeps your library, upcoming and missing episodes. Add its address in Settings → Tracker server." />
+                <ui:Button HorizontalAlignment="Left" Appearance="Primary" Command="{Binding ViewModel.OpenSettingsCommand}" Content="Open Settings" />
+            </StackPanel>
+        </Border>
+
+        <!-- Can't be shown -->
+        <Border Background="{DynamicResource ApplicationBackgroundBrush}"
+                Visibility="{Binding ViewModel.HasProblem, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel MaxWidth="460" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ui:SymbolIcon Symbol="PlugDisconnected24" FontSize="40" HorizontalAlignment="Left" />
+                <ui:TextBlock Margin="0,12,0,0" FontTypography="Subtitle" Text="The tracker can't be shown" />
+                <ui:TextBlock Margin="0,8,0,16"
+                              TextWrapping="Wrap"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Text="{Binding ViewModel.Problem}" />
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button Appearance="Primary" Command="{Binding ViewModel.RetryCommand}" Content="Try again" />
+                    <ui:Button Margin="8,0,0,0" Command="{Binding ViewModel.OpenSettingsCommand}" Content="Open Settings" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <ui:ProgressRing HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         IsIndeterminate="True"
+                         Visibility="{Binding ViewModel.IsLoading, Converter={StaticResource BoolToVisibility}}" />
+    </Grid>
+</Page>

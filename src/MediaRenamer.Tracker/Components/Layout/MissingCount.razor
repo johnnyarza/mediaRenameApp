@@ -1,0 +1,38 @@
+@* The number on the "Missing" link: counted again on every page change, so it follows "Unmonitor" and new files. *@
+@inherits TrackerPage
+@inject NavigationManager Navigation
+
+@if (_count > 0)
+{
+    <span class="count tone-danger" aria-label="@_count missing">@_count</span>
+}
+
+@code {
+    private int _count;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        await CountAsync();
+    }
+
+    private async Task CountAsync()
+    {
+        try
+        {
+            _count = (await UseAsync<LibraryQueries, IReadOnlyList<EpisodeItem>>(q => q.MissingAsync(Gone))).Count(e => e.Season > 0);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(async () =>
+    {
+        await CountAsync();
+        StateHasChanged();
+    });
+
+    protected override void OnClosed() => Navigation.LocationChanged -= OnLocationChanged;
+}

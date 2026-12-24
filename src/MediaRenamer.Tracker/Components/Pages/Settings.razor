@@ -1,0 +1,389 @@
+@page "/settings"
+@inherits TrackerPage
+@using MediaRenamer.Core.Library
+@using MediaRenamer.Providers.Tmdb
+@using MediaRenamer.Providers.Tracker
+@using MediaRenamer.Tracker.Data
+@using MediaRenamer.Tracker.Notifications
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Options
+@inject TrackerSchedule Schedule
+@inject JellyfinState JellyfinState
+@inject LibraryWorker Worker
+@inject ToastService Toasts
+@inject IOptions<TrackerOptions> Options
+@inject NavigationManager Navigation
+
+<PageTitle>Settings · Media Renamer</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Tracker settings</h1>
+        <p class="muted">Runs on your server next to Jellyfin. The same page opens in the desktop app and on your phone.</p>
+    </div>
+    <div class="actions">
+        <button class="btn" disabled="@Scanning" @onclick="ScanNow">@(Scanning ? "Scanning…" : "Scan now")</button>
+    </div>
+</div>
+
+<div class="status-strip">
+    <span><span class="dot" aria-hidden="true"></span>Running</span>
+    <span class="muted">@ScanText</span>
+    <span class="muted">Jellyfin sync @AirDateText.Ago(JellyfinState.LastSync, Time.GetUtcNow())</span>
+    @if (DatabaseSize is { } size)
+    {
+        <span class="muted">Database @size</span>
+    }
+</div>
+
+<div class="cards">
+    <section class="panel">
+        <h2>Jellyfin</h2>
+        @if (_jellyfin is { Address: { } address, UserName: { } user })
+        {
+            <dl class="facts">
+                <dt>Server</dt><dd>@address</dd>
+                <dt>User</dt><dd>@user</dd>
+                <dt>Status</dt>
+                <dd>
+                    @if (!_connected)
+                    {
+                        <span class="tone-text-warning">Signed out: sign in again below.</span>
+                    }
+                    else if (JellyfinState.LastError is { } error)
+                    {
+                        <span class="tone-text-warning">@error</span>
+                    }
+                    else
+                    {
+                        <span class="tone-text-success">Signed in</span>
+                    }
+                </dd>
+            </dl>
+            <form class="inline-form" @onsubmit="SignInAgainAsync">
+                <input type="password" aria-label="Jellyfin password for @user" placeholder="Password for @user" autocomplete="current-password" @bind="_password" />
+                <button class="btn" type="submit" disabled="@(_signingIn || string.IsNullOrEmpty(_password))">@(_signingIn ? "Signing in…" : "Sign in again")</button>
+            </form>
+            <p class="hint">To use another server or user, connect from the desktop app: Settings → Tracker server.</p>
+        }
+        else
+        {
+            <p class="hint">Not connected. Connect from the desktop app: Settings → Tracker server.</p>
+        }
+        <label class="field">
+            Sync watched status every
+            <select value="@Minutes(Schedule.SyncEvery)" @onchange="e => SetSyncAsync(e.Value as string)">
+                @foreach (var (minutes, label) in SyncChoices)
+                {
+                    <option value="@minutes">@label</option>
+                }
+            </select>
+        </label>
+        <p class="hint">Ticks made here or in Jellyfin meet at each sync and after every scan.</p>
+    </section>
+
+    <section class="panel">
+        <h2>TMDB</h2>
+        <dl class="facts">
+            <dt>API key</dt>
+            <dd>@(HasTmdbKey ? "Set in the container's settings" : "Not set")</dd>
+        </dl>
+        @if (HasTmdbKey)
+        {
+            <div><button class="btn" disabled="@_testing" @onclick="TestTmdbAsync">@(_testing ? "Testing…" : "Test the key")</button></div>
+        }
+        <p class="hint">The key stays in the container's settings (<code>Tracker__TmdbApiKey</code> in the .env file), never on this page.</p>
+        <dl class="facts">
+            <dt>Airing shows</dt><dd>Refreshed every day</dd>
+            <dt>Ended shows</dt><dd>Refreshed every @RefreshPolicy.Ended.Days days</dd>
+        </dl>
+    </section>
+</div>
+
+<section class="panel">
+    <h2>Libraries</h2>
+    <p class="hint">The folders the container sees, as mounted in docker-compose.yml. To add one, mount it there and set its variable.</p>
+    <div class="table-wrap">
+        <table class="episodes plain">
+            <thead><tr><th scope="col">Type</th><th scope="col">Path in the container</th><th scope="col">Items</th></tr></thead>
+            <tbody>
+                @foreach (var root in _roots)
+                {
+                    <tr><td>@KindText(root.Kind)</td><td><code>@root.Path</code></td><td class="muted">@root.Items</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <label class="field narrow">
+        Scan the libraries
+        <select value="@Minutes(Schedule.ScanEvery)" @onchange="e => SetScanAsync(e.Value as string)">
+            @foreach (var (minutes, label) in ScanChoices)
+            {
+                <option value="@minutes">@label</option>
+            }
+        </select>
+    </label>
+    <p class="hint">The desktop app also asks for a scan after it moves files into the library.</p>
+</section>
+
+<div class="cards">
+    <section class="panel">
+        <h2>Notifications</h2>
+        <p class="hint">When a monitored episode airs and isn't in your library, or an episode of a show you added by hand airs. The desktop app shows them as Windows notifications (its Settings → Notifications).</p>
+        <form class="notify-form" @onsubmit="SaveNtfyAsync">
+            <label class="tick"><input type="checkbox" @bind="_ntfyEnabled" /> Phone, through ntfy</label>
+            <div class="field-row">
+                <label class="field grow-2">ntfy server<input type="text" placeholder="http://192.168.1.50:8090" @bind="_ntfyServer" /></label>
+                <label class="field">Topic<input type="text" placeholder="media-tracker" @bind="_ntfyTopic" /></label>
+            </div>
+            <div class="actions">
+                <button class="btn primary" type="submit" disabled="@_savingNtfy">Save</button>
+                <button class="btn" type="button" disabled="@(_savingNtfy || string.IsNullOrWhiteSpace(_ntfyServer) || string.IsNullOrWhiteSpace(_ntfyTopic))" @onclick="TestNtfyAsync">Send test notification</button>
+            </div>
+        </form>
+        <p class="hint">In the ntfy app, add a subscription to this topic on this server ("Use another server"). The README explains the ntfy container.</p>
+        @if (_recent.Count > 0)
+        {
+            <h3 class="small muted">Recent</h3>
+            <ul class="recent">
+                @foreach (var note in _recent)
+                {
+                    <li>
+                        <a href="@(note.SeriesId is { } id ? $"series/{id}" : "")" class="strong">@note.Title</a>
+                        <span>@note.Body</span>
+                        <span class="small muted">@AirDateText.Ago(new DateTimeOffset(DateTime.SpecifyKind(note.CreatedAt, DateTimeKind.Utc)), Time.GetUtcNow())</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Phone and remote access</h2>
+        <p>At home, open <code>@Navigation.BaseUri</code> on your phone and choose "Add to Home screen".</p>
+        <p>Away from home, connect the phone to your home network with a VPN (such as WireGuard) and use the same address. No router ports need to be opened for the tracker.</p>
+    </section>
+</div>
+
+<section class="panel account">
+    <h2>Account</h2>
+    <AuthorizeView>
+        <p>Signed in as @context.User.Identity?.Name. The sign-in lasts 30 days on this device.</p>
+    </AuthorizeView>
+    <form action="signout" method="post">
+        <AntiforgeryToken />
+        <button class="btn" type="submit">Sign out</button>
+    </form>
+</section>
+
+@code {
+    private static readonly (int Minutes, string Label)[] SyncChoices = [(0, "Only after scans"), (5, "5 minutes"), (15, "15 minutes"), (30, "30 minutes"), (60, "1 hour")];
+    private static readonly (int Minutes, string Label)[] ScanChoices =
+        [(0, "Only when asked"), (60, "Every hour"), (360, "Every 6 hours"), (720, "Every 12 hours"), (1440, "Every day")];
+
+    private (string? Address, string? UserName, bool IsAdmin) _jellyfin;
+    private bool _connected;
+    private List<RootRow> _roots = [];
+    private string? _password;
+    private bool _signingIn;
+    private bool _testing;
+    private bool _ntfyEnabled;
+    private string? _ntfyServer;
+    private string? _ntfyTopic;
+    private bool _savingNtfy;
+    private IReadOnlyList<NotificationItem> _recent = [];
+
+    private sealed record RootRow(LibraryKind Kind, string Path, string Items);
+
+    private bool HasTmdbKey => !string.IsNullOrWhiteSpace(Options.Value.TmdbApiKey);
+
+    private string ScanText
+    {
+        get
+        {
+            var now = Time.GetUtcNow();
+            var last = $"Last scan {AirDateText.Ago(ScanState.Status.LastFinished, now)}";
+            return Scanning ? "Scanning now…"
+                : Schedule.NextScan is { } next ? $"{last} · next {In(next - now)}"
+                : $"{last} · scans only when asked";
+        }
+    }
+
+    private string? DatabaseSize
+    {
+        get
+        {
+            var file = new FileInfo(Options.Value.DatabasePath);
+            return file.Exists ? file.Length < 1024 * 1024 ? $"{file.Length / 1024} KB" : $"{file.Length / 1024.0 / 1024:0.#} MB" : null;
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _jellyfin = await UseAsync<JellyfinConnection, (string?, string?, bool)>(c => c.GetInfoAsync(Gone));
+        _connected = await UseAsync<JellyfinConnection, bool>(async c => await c.GetSessionAsync(Gone) is not null);
+        _roots = await UseAsync<TrackerDbContext, List<RootRow>>(async db =>
+        {
+            var roots = await db.LibraryRoots.AsNoTracking().Select(r => new
+            {
+                r.Kind,
+                r.Path,
+                Shows = db.Series.Count(s => s.LibraryRootId == r.Id),
+                Movies = db.Movies.Count(m => m.LibraryRootId == r.Id),
+                Files = db.MediaFiles.Count(f => f.LibraryRootId == r.Id),
+            }).ToListAsync(Gone);
+            return [.. roots.OrderBy(r => r.Kind).Select(r => new RootRow(r.Kind, r.Path, ItemsText(r.Kind, r.Shows, r.Movies, r.Files)))];
+        });
+        var ntfy = await UseAsync<NtfySettingsStore, NtfySettings>(s => s.LoadAsync(Gone));
+        (_ntfyEnabled, _ntfyServer, _ntfyTopic) = (ntfy.Enabled, ntfy.Server, ntfy.Topic);
+        await LoadRecentAsync();
+    }
+
+    private async Task LoadRecentAsync() =>
+        _recent = await UseAsync<LibraryQueries, IReadOnlyList<NotificationItem>>(q => q.NotificationsAsync(0, 5, Gone));
+
+    // The page address is the one this browser uses, so links in notifications open the same way.
+    private NtfySettings FormSettings => new(_ntfyEnabled, _ntfyServer, _ntfyTopic, Navigation.BaseUri);
+
+    private async Task SaveNtfyAsync()
+    {
+        var settings = FormSettings;
+        if (settings.Enabled && !settings.CanSend)
+        {
+            Toasts.Show("Fill in the ntfy server (a web address) and the topic, or untick Phone.", BadgeTone.Warning);
+            return;
+        }
+
+        _savingNtfy = true;
+        try
+        {
+            await UseAsync<NtfySettingsStore>(s => s.SaveAsync(settings, Gone));
+            Toasts.Show(settings.Enabled ? "Saved. New notifications go to ntfy." : "Saved. Nothing goes to the phone.", BadgeTone.Success);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed("Saving the notification settings", ex));
+        }
+        finally
+        {
+            _savingNtfy = false;
+        }
+    }
+
+    private async Task TestNtfyAsync()
+    {
+        _savingNtfy = true;
+        try
+        {
+            var settings = FormSettings with { Enabled = true };
+            await UseAsync<NtfyClient>(c => c.SendAsync(settings, "Media Renamer", "Test notification: the tracker reaches this phone.",
+                new Uri(Navigation.BaseUri), Gone));
+            Toasts.Show("Test notification sent. Check the phone.", BadgeTone.Success);
+        }
+        catch (NtfyException ex)
+        {
+            Toasts.Show($"Not sent: {ex.Message}", BadgeTone.Danger);
+        }
+        finally
+        {
+            _savingNtfy = false;
+        }
+    }
+
+    private static string ItemsText(LibraryKind kind, int shows, int movies, int files) => kind == LibraryKind.Movies
+        ? $"{Count(movies, "movie")} · {Count(files, "file")}"
+        : $"{Count(shows, "show")} · {Count(files, "file")}";
+
+    private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count:N0} {noun}s";
+
+    private static string KindText(LibraryKind kind) => kind switch
+    {
+        LibraryKind.Tv => "TV shows",
+        LibraryKind.Anime => "Anime",
+        _ => "Movies",
+    };
+
+    private static string In(TimeSpan span) => span <= TimeSpan.FromMinutes(1) ? "in a moment"
+        : span < TimeSpan.FromHours(1) ? $"in {(int)span.TotalMinutes} min"
+        : $"in {(int)span.TotalHours} h {span.Minutes} min";
+
+    private static int Minutes(TimeSpan? every) => (int)(every?.TotalMinutes ?? 0);
+
+    private static TimeSpan? Every(string? minutes) => int.TryParse(minutes, out var m) && m > 0 ? TimeSpan.FromMinutes(m) : null;
+
+    private async Task SetSyncAsync(string? minutes)
+    {
+        await UseAsync<TrackerDbContext>(db => Schedule.SetAsync(db, Schedule.ScanEvery, Every(minutes), Gone));
+        Toasts.Show(Every(minutes) is null ? "Jellyfin syncs only after scans now." : "Saved: Jellyfin sync interval.", BadgeTone.Success);
+    }
+
+    private async Task SetScanAsync(string? minutes)
+    {
+        await UseAsync<TrackerDbContext>(db => Schedule.SetAsync(db, Every(minutes), Schedule.SyncEvery, Gone));
+        Toasts.Show(Every(minutes) is null ? "The libraries are scanned only when asked now." : "Saved: scan interval.", BadgeTone.Success);
+        await Task.Delay(100, Gone); // The worker plans the next scan.
+    }
+
+    private void ScanNow()
+    {
+        Worker.RequestScan();
+        Toasts.Show("Scanning the libraries… this page updates when it's done.", BadgeTone.Info);
+        _ = ReloadAfterScanAsync(async () =>
+        {
+            await LoadAsync();
+            Toasts.Show(ScanState.Status.LastError is { } error
+                ? ($"The scan stopped early: {error}", BadgeTone.Danger)
+                : ("Scan finished.", BadgeTone.Success));
+        });
+    }
+
+    private async Task SignInAgainAsync()
+    {
+        if (_jellyfin is not { Address: { } text, UserName: { } user } || TrackerClient.ParseAddress(text) is not { } address)
+        {
+            return;
+        }
+
+        _signingIn = true;
+        try
+        {
+            await UseAsync<JellyfinClient>(async client =>
+            {
+                var (session, userName, isAdmin) = await client.SignInAsync(address, user, _password ?? "", Gone);
+                await UseAsync<JellyfinConnection>(c => c.SaveAsync(session, userName, isAdmin, Gone));
+            });
+            Worker.RequestScan();
+            Toasts.Show("Signed in to Jellyfin again.", BadgeTone.Success);
+        }
+        catch (JellyfinException ex)
+        {
+            Toasts.Show(ex.Message, BadgeTone.Danger);
+        }
+        finally
+        {
+            _password = null;
+            _signingIn = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task TestTmdbAsync()
+    {
+        _testing = true;
+        try
+        {
+            await UseAsync<TmdbClient>(client => client.TestKeyAsync(Options.Value.TmdbApiKey ?? "", Gone));
+            Toasts.Show("TMDB accepts the key.", BadgeTone.Success);
+        }
+        catch (MediaRenamer.Core.Metadata.MetadataException ex)
+        {
+            Toasts.Show($"TMDB: {ex.Message}", BadgeTone.Danger);
+        }
+        finally
+        {
+            _testing = false;
+        }
+    }
+}

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows 10 1809 or later: the Windows notification (toast) APIs. -->
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon); its namespaces aren't imported everywhere, so WPF names stay unambiguous. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- WPF takes its DPI awareness from app.manifest; the Windows Forms advice to move it doesn't apply. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <AssemblyName>MediaRenamer</AssemblyName>
+    <!-- The name Windows shows on the app's notifications. -->
+    <AssemblyTitle>Media Renamer</AssemblyTitle>
+    <RootNamespace>MediaRenamer.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Icon of the .exe in Explorer; also used for the taskbar and Alt+Tab. -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediaRenamer.Core\MediaRenamer.Core.csproj" />
+    <ProjectReference Include="..\MediaRenamer.Providers\MediaRenamer.Providers.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built from Assets/AppIcon.xaml by tools/build-icon.ps1. -->
+    <Resource Include="Assets\AppIcon.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="WPF-UI" />
+  </ItemGroup>
+
+</Project>

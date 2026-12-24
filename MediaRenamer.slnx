@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/tools/">
+    <File Path="tools/build-icon.ps1" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/MediaRenamer.App/MediaRenamer.App.csproj" />
+    <Project Path="src/MediaRenamer.Core/MediaRenamer.Core.csproj" />
+    <Project Path="src/MediaRenamer.Providers/MediaRenamer.Providers.csproj" />
+    <Project Path="src/MediaRenamer.Tracker/MediaRenamer.Tracker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MediaRenamer.Core.Tests/MediaRenamer.Core.Tests.csproj" />
+    <Project Path="tests/MediaRenamer.Providers.Tests/MediaRenamer.Providers.Tests.csproj" />
+    <Project Path="tests/MediaRenamer.Tracker.Tests/MediaRenamer.Tracker.Tests.csproj" />
+  </Folder>
+</Solution>

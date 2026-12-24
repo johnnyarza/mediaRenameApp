@@ -1,0 +1,125 @@
+@* The Upcoming page's Calendar view: a month of episodes, Monday first. A day's episodes are listed under the grid when it is
+   chosen (today at first); on a phone the grid shows dots and that list does the work. *@
+@inject NavigationManager Navigation
+
+<div class="cal-head">
+    <a class="btn small" href="@MonthLink(Month.Previous)" aria-label="Previous month">‹</a>
+    <h2>@Month.Title</h2>
+    <a class="btn small" href="@MonthLink(Month.Next)" aria-label="Next month">›</a>
+    @if (CalendarMonth.Of(Today) != Month)
+    {
+        <a class="btn small" href="@MonthLink(CalendarMonth.Of(Today))">Today</a>
+    }
+</div>
+
+@if (Episodes is null)
+{
+    <p class="muted">Loading…</p>
+}
+else
+{
+    var byDay = Episodes.Where(e => e.AirDate is not null).ToLookup(e => e.AirDate!.Value);
+    <div class="calendar" role="grid" aria-label="@Month.Title">
+        <div class="cal-row cal-weekdays" role="row">
+            @foreach (var name in WeekDays)
+            {
+                <div role="columnheader">@name</div>
+            }
+        </div>
+        @foreach (var week in Month.Weeks())
+        {
+            <div class="cal-row" role="row">
+                @foreach (var day in week)
+                {
+                    var items = byDay[day].ToList();
+                    var expanded = _expanded.Contains(day);
+                    <div role="gridcell" @key="day" aria-selected="@(day == Selected)"
+                         class="cal-day @(day.Month != Month.Month ? "out" : "") @(day == Today ? "today" : "") @(day == Selected ? "selected" : "")">
+                        <button class="cal-num" aria-label="@DayLabel(day, items.Count)" @onclick="() => _selected = day">@day.Day</button>
+                        @foreach (var episode in expanded ? items : items.Take(MostShown))
+                        {
+                            <a class="cal-entry tone-@Tone(episode.State)" href="series/@episode.SeriesId"
+                               title="@($"{episode.SeriesTitle} · {Label(episode)} · {StateText(episode.State)}")">@episode.SeriesTitle <span>@Label(episode)</span></a>
+                        }
+                        @if (!expanded && items.Count > MostShown)
+                        {
+                            <button class="cal-more" @onclick="() => _expanded.Add(day)">+@(items.Count - MostShown) more</button>
+                        }
+                        @if (items.Count > 0)
+                        {
+                            <span class="cal-dots" aria-hidden="true">
+                                @foreach (var episode in items.Take(6))
+                                {
+                                    <i class="tone-@Tone(episode.State)"></i>
+                                }
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (Selected is { } chosen)
+    {
+        var items = byDay[chosen].ToList();
+        <section class="day cal-list">
+            <h2>@AirDateText.DayHeading(chosen, Today)</h2>
+            @if (items.Count == 0)
+            {
+                <p class="muted small">Nothing airs this day.</p>
+            }
+            @foreach (var episode in items)
+            {
+                <EpisodeRow Episode="episode" Detail="@(string.IsNullOrWhiteSpace(episode.Title) ? Label(episode) : episode.Title)"
+                            Chip="@StateText(episode.State)" Tone="@ToneOf(episode.State)" />
+            }
+        </section>
+    }
+}
+
+@code {
+    private const int MostShown = 3;
+    private static readonly string[] WeekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+    private readonly HashSet<DateOnly> _expanded = [];
+    private DateOnly? _selected;
+
+    [Parameter, EditorRequired]
+    public CalendarMonth Month { get; set; } = null!;
+
+    [Parameter]
+    public IReadOnlyList<EpisodeItem>? Episodes { get; set; }
+
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    // The day chosen, else today when this month holds it.
+    private DateOnly? Selected => _selected is { } day && CalendarMonth.Of(day) == Month ? day
+        : CalendarMonth.Of(Today) == Month ? Today : null;
+
+    private string MonthLink(CalendarMonth month) => Navigation.GetUriWithQueryParameter("month", month.Key);
+
+    private static string Label(EpisodeItem episode) => $"S{episode.Season:00}E{episode.Number:00}";
+
+    private static string DayLabel(DateOnly day, int count) =>
+        $"{day.ToString("dddd d MMMM", System.Globalization.CultureInfo.InvariantCulture)}, {(count == 1 ? "1 episode" : $"{count} episodes")}";
+
+    private static string StateText(EpisodeState state) => state switch
+    {
+        EpisodeState.InLibrary => "In library",
+        EpisodeState.Missing => "Missing",
+        EpisodeState.Aired => "Aired",
+        _ => "Upcoming",
+    };
+
+    private static BadgeTone ToneOf(EpisodeState state) => state switch
+    {
+        EpisodeState.InLibrary => BadgeTone.Success,
+        EpisodeState.Missing => BadgeTone.Danger,
+        EpisodeState.Aired => BadgeTone.Neutral,
+        _ => BadgeTone.Info,
+    };
+
+    private static string Tone(EpisodeState state) => ToneOf(state).ToString().ToLowerInvariant();
+}

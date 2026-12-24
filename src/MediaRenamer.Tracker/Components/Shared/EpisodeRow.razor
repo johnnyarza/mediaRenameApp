@@ -1,0 +1,23 @@
+@* One episode in a list of several shows' episodes (Upcoming): poster, "Show · S01E02", a detail line and a chip. *@
+<a class="item" href="series/@Episode.SeriesId">
+    <div class="thumb"><Poster Title="@Episode.SeriesTitle" Url="@Episode.PosterUrl" /></div>
+    <div class="item-text">
+        <div class="strong">@Episode.SeriesTitle · S@(Episode.Season.ToString("00"))E@(Episode.Number.ToString("00"))</div>
+        <div class="small muted">@Detail</div>
+    </div>
+    <span class="chip tone-@Tone.ToString().ToLowerInvariant()">@Chip</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public EpisodeItem Episode { get; set; } = null!;
+
+    [Parameter]
+    public string? Detail { get; set; }
+
+    [Parameter]
+    public string Chip { get; set; } = "";
+
+    [Parameter]
+    public BadgeTone Tone { get; set; }
+}

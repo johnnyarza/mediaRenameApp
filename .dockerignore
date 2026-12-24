@@ -1,0 +1,10 @@
+# Only the source the tracker image needs is sent to Docker.
+**/bin/
+**/obj/
+**/*.db
+.git/
+.vs/
+.vscode/
+artifacts/
+tests/
+src/MediaRenamer.App/

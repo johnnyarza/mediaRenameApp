@@ -1,0 +1,215 @@
+<!-- Preset, templates, token chips and a live preview. DataContext: NamingViewModel. -->
+<UserControl x:Class="MediaRenamer.App.Features.Settings.Sections.NamingSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:settings="clr-namespace:MediaRenamer.App.Features.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance settings:NamingViewModel, IsDesignTimeCreatable=False}">
+    <UserControl.Resources>
+        <Style x:Key="FieldLabel" TargetType="ui:TextBlock">
+            <Setter Property="Margin" Value="0,12,0,4" />
+        </Style>
+        <Style x:Key="TemplateBox" TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
+            <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+            <EventSetter Event="GotKeyboardFocus" Handler="TemplateBox_GotKeyboardFocus" />
+        </Style>
+        <Style x:Key="ErrorText" TargetType="ui:TextBlock">
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="FontTypography" Value="Caption" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Visibility" Value="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+        </Style>
+        <Style x:Key="PreviewText" TargetType="ui:TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <ui:TextBlock Text="Preset" />
+                <ui:TextBlock FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Text="Editing a template below switches to Custom."
+                              TextWrapping="Wrap" />
+            </StackPanel>
+            <ComboBox Grid.Column="1"
+                      MinWidth="200"
+                      AutomationProperties.Name="Naming preset"
+                      DisplayMemberPath="Label"
+                      ItemsSource="{Binding Presets}"
+                      SelectedValue="{Binding Preset}"
+                      SelectedValuePath="Value" />
+        </Grid>
+
+        <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Episode file" />
+        <ui:TextBox x:Name="EpisodeBox"
+                    AutomationProperties.Name="Episode file template"
+                    Style="{StaticResource TemplateBox}"
+                    Text="{Binding EpisodeTemplate, UpdateSourceTrigger=PropertyChanged}" />
+        <ui:TextBlock Style="{StaticResource ErrorText}" Text="{Binding EpisodeError}" />
+
+        <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Show folder" />
+        <ui:TextBox AutomationProperties.Name="Show folder template"
+                    Style="{StaticResource TemplateBox}"
+                    Text="{Binding ShowFolderTemplate, UpdateSourceTrigger=PropertyChanged}" />
+        <ui:TextBlock Style="{StaticResource ErrorText}" Text="{Binding ShowFolderError}" />
+
+        <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Season folder" />
+        <ui:TextBox AutomationProperties.Name="Season folder template"
+                    Style="{StaticResource TemplateBox}"
+                    Text="{Binding SeasonFolderTemplate, UpdateSourceTrigger=PropertyChanged}" />
+        <ui:TextBlock Style="{StaticResource ErrorText}" Text="{Binding SeasonFolderError}" />
+
+        <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Movie file and folder" />
+        <ui:TextBox AutomationProperties.Name="Movie template"
+                    Style="{StaticResource TemplateBox}"
+                    Text="{Binding MovieTemplate, UpdateSourceTrigger=PropertyChanged}" />
+        <ui:TextBlock Style="{StaticResource ErrorText}" Text="{Binding MovieError}" />
+
+        <ui:TextBlock Margin="0,12,0,4"
+                      FontTypography="Caption"
+                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                      Text="Insert into the last template you clicked:" />
+        <ItemsControl ItemsSource="{Binding TokenChips}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ui:Button Margin="0,0,6,6"
+                               Padding="8,3"
+                               Click="TokenChip_Click"
+                               Content="{Binding}"
+                               FontFamily="{StaticResource CodeFont}"
+                               Focusable="False"
+                               ToolTip="Insert at the cursor" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ui:TextBlock Margin="0,16,0,0" FontTypography="BodyStrong" Text="Music" />
+        <ui:TextBlock FontTypography="Caption"
+                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                      Text="Named from the files' tags. {Disc} is left out on an album of one disc, so 2-05 becomes 05."
+                      TextWrapping="Wrap" />
+
+        <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Music file" />
+        <ui:TextBox AutomationProperties.Name="Music file template"
+                    Style="{StaticResource TemplateBox}"
+                    Text="{Binding TrackTemplate, UpdateSourceTrigger=PropertyChanged}" />
+        <ui:TextBlock Style="{StaticResource ErrorText}" Text="{Binding TrackError}" />
+
+        <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Artist folder" />
+        <ui:TextBox AutomationProperties.Name="Artist folder template"
+                    Style="{StaticResource TemplateBox}"
+                    Text="{Binding ArtistFolderTemplate, UpdateSourceTrigger=PropertyChanged}" />
+        <ui:TextBlock Style="{StaticResource ErrorText}" Text="{Binding ArtistFolderError}" />
+
+        <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Album folder" />
+        <ui:TextBox AutomationProperties.Name="Album folder template"
+                    Style="{StaticResource TemplateBox}"
+                    Text="{Binding AlbumFolderTemplate, UpdateSourceTrigger=PropertyChanged}" />
+        <ui:TextBlock Style="{StaticResource ErrorText}" Text="{Binding AlbumFolderError}" />
+
+        <ui:TextBlock Margin="0,12,0,4"
+                      FontTypography="Caption"
+                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                      Text="Insert into the last music template you clicked:" />
+        <ItemsControl ItemsSource="{Binding TrackTokenChips}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ui:Button Margin="0,0,6,6"
+                               Padding="8,3"
+                               Click="TokenChip_Click"
+                               Content="{Binding}"
+                               FontFamily="{StaticResource CodeFont}"
+                               Focusable="False"
+                               ToolTip="Insert at the cursor" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <ui:TextBlock Text="Double episodes" />
+                <ui:TextBlock FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Text="How a file holding two or more episodes is numbered." />
+            </StackPanel>
+            <ComboBox Grid.Column="1"
+                      MinWidth="200"
+                      AutomationProperties.Name="Double episode style"
+                      DisplayMemberPath="Label"
+                      FontFamily="{StaticResource CodeFont}"
+                      ItemsSource="{Binding MultiEpisodeStyles}"
+                      SelectedValue="{Binding MultiEpisodeStyle}"
+                      SelectedValuePath="Value" />
+
+            <StackPanel Grid.Row="1" Margin="0,12,0,0" VerticalAlignment="Center">
+                <ui:TextBlock Text="Replace colons with" />
+                <ui:TextBlock FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Text="Windows doesn't allow : in names. &quot;Mission: Impossible&quot; becomes &quot;Mission - Impossible&quot;."
+                              TextWrapping="Wrap" />
+            </StackPanel>
+            <ui:TextBox Grid.Row="1"
+                        Grid.Column="1"
+                        Width="200"
+                        Margin="0,12,0,0"
+                        AutomationProperties.Name="Colon replacement"
+                        FontFamily="{StaticResource CodeFont}"
+                        Text="{Binding ColonReplacement, UpdateSourceTrigger=PropertyChanged}" />
+        </Grid>
+
+        <Border Margin="0,16,0,0"
+                Padding="14,10"
+                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+            <StackPanel>
+                <ui:TextBlock FontTypography="BodyStrong" Text="Preview" />
+                <ui:TextBlock Margin="0,6,0,0" FontTypography="Caption" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Episode" />
+                <ui:TextBlock Style="{StaticResource PreviewText}" Text="{Binding EpisodePreview}" />
+                <ui:TextBlock FontTypography="Caption" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Double episode" />
+                <ui:TextBlock Style="{StaticResource PreviewText}" Text="{Binding TwoEpisodePreview}" />
+                <ui:TextBlock FontTypography="Caption" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Movie" />
+                <ui:TextBlock Style="{StaticResource PreviewText}" Text="{Binding MoviePreview}" />
+                <ui:TextBlock FontTypography="Caption" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Music" />
+                <ui:TextBlock Style="{StaticResource PreviewText}" Text="{Binding TrackPreview}" />
+                <ui:TextBlock FontTypography="Caption" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Second disc of a compilation" />
+                <ui:TextBlock Style="{StaticResource PreviewText}" Text="{Binding DiscTrackPreview}" />
+                <ui:TextBlock FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Text="New show and movie folders get a [tmdbid-…] tag so Jellyfin always finds the right match; music folders don't need one. Existing folders are never renamed."
+                              TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

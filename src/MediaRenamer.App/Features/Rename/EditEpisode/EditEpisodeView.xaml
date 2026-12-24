@@ -1,0 +1,113 @@
+<!-- Content of the Edit episode dialog. DataContext: EditEpisodeViewModel. -->
+<UserControl x:Class="MediaRenamer.App.Features.Rename.EditEpisode.EditEpisodeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:MediaRenamer.App.Features.Rename.EditEpisode"
+             xmlns:metadata="clr-namespace:MediaRenamer.Core.Metadata;assembly=MediaRenamer.Core"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance local:EditEpisodeViewModel, IsDesignTimeCreatable=False}"
+             Width="580">
+    <UserControl.Resources>
+        <Style x:Key="Label" TargetType="ui:TextBlock">
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="FontTypography" Value="Caption" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <ui:TextBlock Style="{StaticResource Label}" Text="File" />
+        <ui:TextBlock Text="{Binding FileName}" TextWrapping="Wrap" />
+        <ui:TextBlock Margin="0,2,0,12"
+                      FontTypography="Caption"
+                      Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                      Text="{Binding ReadAs}" />
+
+        <ui:TextBlock Style="{StaticResource Label}" Text="This file is" />
+        <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+            <RadioButton Margin="0,0,16,0"
+                         Content="An episode"
+                         GroupName="EditMode"
+                         IsChecked="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Episode}" />
+            <RadioButton Margin="0,0,16,0"
+                         Content="A special (season 0)"
+                         GroupName="EditMode"
+                         IsChecked="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Special}"
+                         IsEnabled="{Binding HasSpecials}" />
+            <RadioButton Content="Not an episode, skip it"
+                         GroupName="EditMode"
+                         IsChecked="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Skip}" />
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding IsEpisodePickerVisible, Converter={StaticResource BoolToVisibility}}">
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <ui:TextBlock Style="{StaticResource Label}" Text="Show" />
+                    <ui:TextBlock Margin="0,6,0,0" Text="{Binding ShowName}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Visibility="{Binding IsSeasonPickerVisible, Converter={StaticResource BoolToVisibility}}">
+                    <ui:TextBlock Style="{StaticResource Label}" Text="Season" />
+                    <ComboBox AutomationProperties.Name="Season"
+                              DisplayMemberPath="Label"
+                              ItemsSource="{Binding Seasons}"
+                              SelectedValue="{Binding SelectedSeason}"
+                              SelectedValuePath="Value" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Margin="0,0,0,4">
+                <ui:TextBlock Style="{StaticResource Label}" Text="Episode" />
+                <ui:ProgressRing Width="14"
+                                 Height="14"
+                                 HorizontalAlignment="Right"
+                                 IsIndeterminate="True"
+                                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+            <ListBox Height="240"
+                     AutomationProperties.Name="Episode"
+                     ItemsSource="{Binding Episodes}"
+                     SelectedItem="{Binding SelectedEpisode}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type metadata:EpisodeInfo}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock Width="44"
+                                          FontFamily="{StaticResource CodeFont}"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Text="{Binding Number, StringFormat=E{0:00}}" />
+                            <ui:TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <ui:TextBlock Margin="0,4,0,0"
+                          FontTypography="Caption"
+                          Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                          Text="{Binding LoadError}"
+                          TextWrapping="Wrap"
+                          Visibility="{Binding LoadError, Converter={StaticResource EmptyToCollapsed}}" />
+            <CheckBox Margin="0,8,0,0"
+                      Content="This file has two episodes (the one picked and the next)"
+                      IsChecked="{Binding IsTwoEpisodes}" />
+        </StackPanel>
+
+        <Border Margin="0,12,0,0"
+                Padding="12,8"
+                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+            <StackPanel>
+                <ui:TextBlock Style="{StaticResource Label}" Text="New name" />
+                <ui:TextBlock FontWeight="SemiBold" Text="{Binding NewNamePreview}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

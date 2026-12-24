@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "detail": "Build the whole solution (Debug). Used by F5.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/MediaRenamer.slnx", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test",
+      "detail": "Run all unit tests.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/MediaRenamer.slnx", "/property:GenerateFullPaths=true"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "publish",
+      "detail": "Build the single-file exe into artifacts/publish/win-x64.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["publish", "${workspaceFolder}/src/MediaRenamer.App", "-p:PublishProfile=win-x64"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "watch",
+      "detail": "Run the app and rebuild/restart it when code changes.",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--project", "${workspaceFolder}/src/MediaRenamer.App"],
+      "isBackground": true,
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}

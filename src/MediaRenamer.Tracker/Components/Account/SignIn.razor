@@ -1,0 +1,73 @@
+@page "/signin"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout SignInLayout
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject WebSignIn SignInService
+@inject JellyfinConnection Connection
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · Media Renamer</PageTitle>
+
+<div class="signin">
+    <h1>Media Renamer</h1>
+    <p class="muted">Sign in with your Jellyfin user to see your library.</p>
+
+    @if (_notConnected)
+    {
+        <p class="banner tone-warning">@WebSignIn.NotConnected</p>
+    }
+    else
+    {
+        <EditForm Model="Input" FormName="signin" OnSubmit="SignInAsync" method="post">
+            <label>
+                User name
+                <InputText @bind-Value="Input!.UserName" autocomplete="username" autofocus required />
+            </label>
+            <label>
+                Password
+                <InputText type="password" @bind-Value="Input!.Password" autocomplete="current-password" />
+            </label>
+            @if (_problem is not null)
+            {
+                <p class="problem" role="alert">@_problem</p>
+            }
+            <button class="btn primary" type="submit">Sign in</button>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private bool _notConnected;
+    private string? _problem;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromForm]
+    private SignInInput? Input { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        _notConnected = await Connection.GetSessionAsync(HttpContext.RequestAborted) is null;
+    }
+
+    private async Task SignInAsync()
+    {
+        var (user, problem) = await SignInService.SignInAsync(Input!.UserName, Input.Password, HttpContext.RequestAborted);
+        Input.Password = "";
+        if (user is null)
+        {
+            _problem = problem;
+            return;
+        }
+
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, user, new AuthenticationProperties { IsPersistent = true });
+        Navigation.NavigateTo(WebAuth.SafeReturnUrl(ReturnUrl));
+    }
+}

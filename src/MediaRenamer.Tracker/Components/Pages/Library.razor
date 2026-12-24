@@ -1,0 +1,528 @@
+@page "/"
+@inherits TrackerPage
+@inject JellyfinState JellyfinState
+@inject LibraryWorker Worker
+@inject ToastService Toasts
+@inject IMetadataProvider Tmdb
+@inject OtherSourceMatcher Elsewhere
+@inject NavigationManager Navigation
+
+<PageTitle>Library · Media Renamer</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Library</h1>
+        <p class="muted">@Subtitle</p>
+    </div>
+    <div class="actions">
+        <button class="btn @(_adding ? "" : "primary")" aria-expanded="@_adding" @onclick="ToggleAdd">@(_adding ? "Close" : "Add show or movie")</button>
+        <button class="btn" disabled="@Scanning" @onclick="Rescan">@(Scanning ? "Scanning…" : "Rescan library")</button>
+        <button class="btn" disabled="@(_syncing || Scanning)" @onclick="SyncAsync">@(_syncing ? "Syncing…" : "Sync with Jellyfin")</button>
+    </div>
+</div>
+
+@if (_adding)
+{
+    <section class="add-panel" aria-label="Add a show or movie">
+        <form class="add-search" @onsubmit="SearchAsync">
+            <select aria-label="Kind" @bind="_addKind">
+                <option value="@LibraryKind.Tv">TV show</option>
+                <option value="@LibraryKind.Anime">Anime</option>
+                <option value="@LibraryKind.Movies">Movie</option>
+            </select>
+            <input type="search" placeholder="Title, and the year if you know it" aria-label="Title" @bind="_query" autofocus />
+            <select aria-label="Search on" @bind="_addSource">
+                @foreach (var source in SourceNames)
+                {
+                    <option value="@source">@source</option>
+                }
+            </select>
+            <button class="btn primary" type="submit" disabled="@(_searching || string.IsNullOrWhiteSpace(_query))">@(_searching ? "Searching…" : $"Search {_addSource}")</button>
+        </form>
+        <p class="small muted">For things you watch outside Jellyfin, or want to watch later. It shows in Upcoming but never as missing, and its ticks stay here. When its files arrive, the scan joins them to it and sends your ticks to Jellyfin.</p>
+        @if (_foundNote is not null)
+        {
+            <p class="muted">@_foundNote</p>
+        }
+        else if (_found is { Count: 0 })
+        {
+            <p class="muted">@_foundSource has nothing called “@_foundFor”.</p>
+        }
+        else if (_found is not null)
+        {
+            <ul class="add-results">
+                @foreach (var item in _found)
+                {
+                    var tracked = Tracked(item);
+                    <li @key="item">
+                        <div class="thumb"><Poster Title="@item.Title" Url="@(item.PosterUrl ?? OnTmdb(item)?.PosterUrl)" /></div>
+                        <div class="add-text">
+                            <div class="card-title">@item.Title @if (item.Year is { } year) { <span class="muted thin">(@year)</span> }</div>
+                            <div class="small muted add-overview">@(item.Listing is null ? item.Overview : OtherNamesOf(item.Listing))</div>
+                        </div>
+                        @if (tracked is { SeriesId: { } seriesId })
+                        {
+                            <a class="btn" href="series/@seriesId">On your tracker · open</a>
+                        }
+                        else if (tracked is not null)
+                        {
+                            <span class="small muted">On your tracker</span>
+                        }
+                        else
+                        {
+                            <button class="btn" disabled="@_pending.Contains(item)" @onclick="() => AddAsync(item)">Add</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@if (ScanState.Status.LastError is { } scanError)
+{
+    <p class="banner tone-danger">The last scan stopped early: @scanError</p>
+}
+@if (JellyfinState.LastError is { } syncError)
+{
+    <p class="banner tone-warning">Jellyfin: @syncError</p>
+}
+
+<div class="filters" role="toolbar" aria-label="Filters">
+    @foreach (var (kind, label) in Kinds)
+    {
+        <button class="pill @(_kind == kind ? "on" : "")" aria-pressed="@(_kind == kind)" @onclick="() => _kind = kind">@label</button>
+    }
+    <span class="sep" aria-hidden="true"></span>
+    <button class="pill @(_hasMissing ? "on" : "")" aria-pressed="@_hasMissing" @onclick="() => _hasMissing = !_hasMissing">Has missing</button>
+    <button class="pill @(_airing ? "on" : "")" aria-pressed="@_airing" @onclick="() => _airing = !_airing">Airing</button>
+    <button class="pill @(_notFinished ? "on" : "")" aria-pressed="@_notFinished" @onclick="() => _notFinished = !_notFinished">Not finished watching</button>
+    <button class="pill @(_byHand ? "on" : "")" aria-pressed="@_byHand" @onclick="() => _byHand = !_byHand">Added by hand</button>
+    <span class="grow"></span>
+    <select aria-label="Sort" @bind="_sort">
+        <option value="@LibrarySort.Title">Sort: Title</option>
+        <option value="@LibrarySort.NextEpisode">Sort: Next episode</option>
+        <option value="@LibrarySort.Missing">Sort: Most missing</option>
+    </select>
+    <input type="search" placeholder="Search library…" aria-label="Search library" @bind="_search" @bind:event="oninput" />
+</div>
+
+@if (_attention.Count > 0)
+{
+    <details class="attention">
+        <summary>
+            <span class="tone-text-warning">Needs attention</span>
+            @(_attention.Count == 1 ? "1 folder or file couldn't be placed." : $"{_attention.Count} folders or files couldn't be placed.")
+        </summary>
+        <ul>
+            @foreach (var item in _attention)
+            {
+                <li><span class="path">@item.Path</span> <span class="muted">@item.Problem</span></li>
+            }
+        </ul>
+    </details>
+}
+
+@if (_cards is null)
+{
+    <p class="muted">Loading…</p>
+}
+else if (_cards.Count == 0)
+{
+    <div class="empty">
+        <h2>Nothing in the library yet</h2>
+        <p class="muted">The tracker reads the folders mounted into its container. If a scan is running, the shows appear when it's done.</p>
+    </div>
+}
+else
+{
+    var shown = Filter.Apply(_cards);
+    @if (shown.Count == 0)
+    {
+        <p class="muted">Nothing matches these filters.</p>
+    }
+    <div class="grid">
+        @foreach (var card in shown)
+        {
+            @if (card.SeriesId is { } seriesId)
+            {
+                <a class="card" href="series/@seriesId" @key="card">
+                    <Poster Title="@card.Title" Url="@card.PosterUrl" Badge="@card.Badge" Tone="card.BadgeTone" />
+                    <CardBody Card="card" />
+                </a>
+            }
+            else
+            {
+                <div class="card" @key="card">
+                    <Poster Title="@card.Title" Url="@card.PosterUrl" Badge="@card.Badge" Tone="card.BadgeTone" />
+                    <CardBody Card="card">
+                        <label class="tick">
+                            <input type="checkbox" checked="@card.Watched" disabled="@_saving.Contains(card.MovieId!.Value)"
+                                   @onchange="e => SetMovieWatchedAsync(card, e.Value is true)" />
+                            Watched
+                        </label>
+                        @if (card.AddedByHand)
+                        {
+                            var movieId = card.MovieId!.Value;
+                            @if (_confirmRemove == movieId)
+                            {
+                                <div class="confirm">
+                                    <span class="small">Remove it from the tracker?</span>
+                                    <button class="btn small" disabled="@_saving.Contains(movieId)" @onclick="() => RemoveMovieAsync(card)">Remove</button>
+                                    <button class="btn small" @onclick="() => _confirmRemove = null">Keep</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <button class="link small" @onclick="() => _confirmRemove = movieId">Remove</button>
+                            }
+                        }
+                    </CardBody>
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    private static readonly (string? Kind, string Label)[] Kinds = [(null, "All"), ("TV", "TV shows"), ("Anime", "Anime"), ("Movie", "Movies")];
+
+    private List<LibraryCard>? _cards;
+    private IReadOnlyList<AttentionItem> _attention = [];
+    private int _shows;
+    private int _movies;
+    private bool _syncing;
+    private readonly HashSet<int> _saving = [];
+
+    private string? _kind;
+    private bool _hasMissing;
+    private bool _airing;
+    private bool _notFinished;
+    private LibrarySort _sort;
+    private string? _search;
+    private bool _byHand;
+
+    private bool _adding;
+    private LibraryKind _addKind = LibraryKind.Tv;
+    private string? _query;
+    private string _addSource = TmdbName;
+    private bool _searching;
+    private List<FoundItem>? _found;
+    private LibraryKind _foundKind;
+    private string? _foundFor;
+    private string _foundSource = TmdbName;
+    private string? _foundNote;
+    private readonly HashSet<FoundItem> _pending = [];
+    private readonly Dictionary<OtherListing, FoundItem?> _onTmdb = [];
+    private int? _confirmRemove;
+
+    private const string TmdbName = "TMDB";
+
+    private LibraryFilter Filter => new(_kind, _hasMissing, _airing, _notFinished, _byHand, _sort, _search);
+
+    private IEnumerable<string> SourceNames => [TmdbName, .. Elsewhere.Sources.Select(s => s.Name)];
+
+    /// <summary>
+    /// A search result in the Add panel: from TMDB, or a <paramref name="Listing"/> from TVmaze or AniList
+    /// (its TMDB id still unknown, so 0) that is looked up on TMDB when added.
+    /// </summary>
+    private sealed record FoundItem(int TmdbId, string Title, int? Year, string? Overview, string? PosterUrl, OtherListing? Listing = null);
+
+    private string Subtitle
+    {
+        get
+        {
+            var now = Time.GetUtcNow();
+            var counts = $"{_shows} {(_shows == 1 ? "show" : "shows")}, {_movies} {(_movies == 1 ? "movie" : "movies")}";
+            var scanned = Scanning ? "scanning now" : $"scanned {AirDateText.Ago(ScanState.Status.LastFinished, now)}";
+            var synced = JellyfinState.LastSync is { } at ? $" · watched status synced with Jellyfin {AirDateText.Ago(at, now)}" : "";
+            return $"{counts} · {scanned}{synced}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (ScanState.Status.IsRunning)
+        {
+            _ = ReloadAfterScanAsync(LoadAsync);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var today = Today;
+        var (shows, movies, attention) = await UseAsync<LibraryQueries, (IReadOnlyList<SeriesSummary>, IReadOnlyList<MovieItem>, IReadOnlyList<AttentionItem>)>(
+            async q => (await q.SeriesAsync(Gone), await q.MoviesAsync(Gone), await q.AttentionAsync(Gone)));
+        _cards = [.. shows.Select(s => LibraryCard.Of(s, today)), .. movies.Select(LibraryCard.Of)];
+        _attention = attention;
+        _shows = shows.Count;
+        _movies = movies.Count;
+    }
+
+    private void Rescan()
+    {
+        Worker.RequestScan();
+        Toasts.Show("Scanning the library… the page updates when it's done.", BadgeTone.Info);
+        _ = ReloadAfterScanAsync(async () =>
+        {
+            await LoadAsync();
+            Toasts.Show(ScanState.Status.LastError is { } error
+                ? ($"The scan stopped early: {error}", BadgeTone.Danger)
+                : ($"Library scanned: {ScanState.Status.Files ?? 0:N0} files.", BadgeTone.Success));
+        });
+    }
+
+    private async Task SyncAsync()
+    {
+        _syncing = true;
+        try
+        {
+            await UseAsync<LibraryUpdate>(update => update.SyncWatchedAsync(Gone));
+            Toasts.Show(JellyfinState.LastError is { } error
+                ? ($"Jellyfin sync failed: {error}", BadgeTone.Danger)
+                : ("Synced with Jellyfin.", BadgeTone.Success));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed("Jellyfin sync", ex));
+        }
+        finally
+        {
+            await LoadAsync();
+            _syncing = false;
+        }
+    }
+
+    private void ToggleAdd()
+    {
+        _adding = !_adding;
+        _found = null;
+        _foundNote = null;
+    }
+
+    private async Task SearchAsync()
+    {
+        var text = _query?.Trim() ?? "";
+        var (title, year) = AddSearch.Parse(text, Today.Year + 2);
+        if (title.Length == 0)
+        {
+            return;
+        }
+
+        var kind = _addKind;
+        var source = _addSource;
+        var other = Elsewhere.Sources.FirstOrDefault(s => s.Name == source);
+        _foundNote = null;
+        if (kind == LibraryKind.Movies && other is { IsForAnime: false })
+        {
+            _found = null;
+            _foundNote = $"{source} lists TV shows only. Search TMDB or AniList for movies.";
+            return;
+        }
+
+        _searching = true;
+        try
+        {
+            var found = await FindAsync(other, kind, title, year);
+            if (found.Count == 0 && year is not null)
+            {
+                found = await FindAsync(other, kind, text, null); // The number was part of the title ("Space 1999").
+            }
+
+            _found = found;
+            _foundKind = kind;
+            _foundFor = _query?.Trim();
+            _foundSource = source;
+            _onTmdb.Clear();
+            _ = LookUpOnTmdbAsync(found, other, kind);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed($"Searching {source}", ex));
+        }
+        finally
+        {
+            _searching = false;
+        }
+    }
+
+    private async Task<List<FoundItem>> FindAsync(IOtherSource? other, LibraryKind kind, string title, int? year)
+    {
+        if (other is not null)
+        {
+            var listings = await other.SearchAsync(title, kind == LibraryKind.Movies ? MatchKind.Movie : MatchKind.Show, Gone);
+            return [.. listings
+                .Where(l => l.Titles.Count > 0 && (year is null || l.Year is null || Math.Abs(l.Year.Value - year.Value) <= 1))
+                .Select(l => new FoundItem(0, l.Titles[0], l.Year, null, null, l))];
+        }
+
+        return kind == LibraryKind.Movies
+            ? [.. (await Tmdb.SearchMoviesAsync(title, year, Gone)).Select(m => new FoundItem(m.Id, m.Title, m.Year, m.Overview, m.PosterUrl?.ToString()))]
+            : [.. (await Tmdb.SearchShowsAsync(title, year, Gone)).Select(s => new FoundItem(s.Id, s.Name, s.Year, s.Overview, s.PosterUrl?.ToString()))];
+    }
+
+    private string OtherNamesOf(OtherListing listing) =>
+        string.Join(" · ", [$"On {_foundSource}", .. listing.Titles.Skip(1).Take(2)]);
+
+    // What the tracker already has with this TMDB id: a show (for TV and anime searches) or a movie.
+    private LibraryCard? Tracked(FoundItem item) => item.Listing is not null ? (OnTmdb(item) is { } onTmdb ? Tracked(onTmdb) : null) :
+        _cards?.FirstOrDefault(c => c.TmdbId == item.TmdbId && (c.MovieId is not null) == (_foundKind == LibraryKind.Movies));
+
+    private async Task AddAsync(FoundItem picked)
+    {
+        _pending.Add(picked);
+        var item = picked;
+        try
+        {
+            if (picked.Listing is { } listing)
+            {
+                if (await OnTmdbAsync(listing, Elsewhere.Sources.First(s => s.Name == _foundSource), _foundKind) is not { } onTmdb)
+                {
+                    Toasts.Show($"TMDB doesn't list {picked.Title}, so the tracker can't follow it. Try searching TMDB for its English or original title.", BadgeTone.Warning);
+                    return;
+                }
+
+                item = onTmdb;
+                if (Tracked(item) is { } tracked)
+                {
+                    Toasts.Show($"{item.Title} is already on your tracker.", BadgeTone.Info);
+                    if (tracked.SeriesId is { } seriesId)
+                    {
+                        Navigation.NavigateTo($"series/{seriesId}");
+                    }
+
+                    return;
+                }
+            }
+
+            if (_foundKind == LibraryKind.Movies)
+            {
+                await UseAsync<LibraryEdits, (int, bool)>(edits => edits.AddMovieAsync(item.TmdbId, item.Title, item.Year, item.PosterUrl, Gone));
+                Toasts.Show($"{item.Title} added. Tick it on its card when you've watched it.", BadgeTone.Success);
+                await LoadAsync();
+            }
+            else
+            {
+                var kind = _foundKind;
+                var (id, _) = await UseAsync<LibraryEdits, (int Id, bool Added)>(edits => edits.AddShowAsync(item.TmdbId, kind, item.Title, item.Year, item.PosterUrl, Gone));
+                Toasts.Show($"{item.Title} added. Its episodes are coming from TMDB.", BadgeTone.Success);
+                Navigation.NavigateTo($"series/{id}");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed($"Adding {item.Title}", ex));
+        }
+        finally
+        {
+            _pending.Remove(picked);
+        }
+    }
+
+    // A TVmaze or AniList result's TMDB entry, once looked up; null before that or when TMDB doesn't list it.
+    private FoundItem? OnTmdb(FoundItem item) =>
+        item.Listing is { } listing && _onTmdb.TryGetValue(listing, out var onTmdb) ? onTmdb : null;
+
+    // After a TVmaze or AniList search, looks up each result on TMDB one at a time, so a result already on the tracker
+    // says so and shows its TMDB poster. Stops when another search replaces the results.
+    private async Task LookUpOnTmdbAsync(List<FoundItem> found, IOtherSource? source, LibraryKind kind)
+    {
+        if (source is null)
+        {
+            return;
+        }
+
+        foreach (var item in found.Take(MaxLookUps))
+        {
+            if (!ReferenceEquals(_found, found))
+            {
+                return;
+            }
+
+            try
+            {
+                await OnTmdbAsync(item.Listing!, source, kind);
+            }
+            catch (Exception)
+            {
+                return; // The page was closed, or a source failed: Add looks it up again and reports the problem.
+            }
+
+            if (ReferenceEquals(_found, found))
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private const int MaxLookUps = 10;
+
+    // The TMDB entry for a TVmaze or AniList result: by its TheTVDB or IMDb id, else by its other titles. Kept for the
+    // results on the page.
+    private async Task<FoundItem?> OnTmdbAsync(OtherListing listing, IOtherSource source, LibraryKind kind)
+    {
+        if (_onTmdb.TryGetValue(listing, out var known))
+        {
+            return known;
+        }
+
+        FoundItem? onTmdb;
+        if (kind == LibraryKind.Movies)
+        {
+            onTmdb = await Elsewhere.ResolveMovieAsync(source, listing, Gone) is { Match: var m }
+                ? new FoundItem(m.Id, m.Title, m.Year, m.Overview, m.PosterUrl?.ToString())
+                : null;
+        }
+        else
+        {
+            onTmdb = await Elsewhere.ResolveShowAsync(source, listing, Gone) is { OnTmdb: true, Match: var s }
+                ? new FoundItem(s.Id, s.Name, s.Year, s.Overview, s.PosterUrl?.ToString())
+                : null;
+        }
+
+        _onTmdb[listing] = onTmdb;
+        return onTmdb;
+    }
+
+    private async Task RemoveMovieAsync(LibraryCard card)
+    {
+        var id = card.MovieId!.Value;
+        _saving.Add(id);
+        try
+        {
+            await UseAsync<LibraryEdits, bool>(edits => edits.RemoveMovieAsync(id, Gone));
+            Toasts.Show($"{card.Title} removed from the tracker.", BadgeTone.Success);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed($"Removing {card.Title}", ex));
+        }
+        finally
+        {
+            _confirmRemove = null;
+            _saving.Remove(id);
+            await LoadAsync();
+        }
+    }
+
+    private async Task SetMovieWatchedAsync(LibraryCard card, bool watched)
+    {
+        var id = card.MovieId!.Value;
+        _saving.Add(id);
+        try
+        {
+            var result = await UseAsync<LibraryEdits, WatchedResult>(edits => edits.SetMovieWatchedAsync(id, watched, Gone));
+            Toasts.Show(ToastText.Watched(result, watched, card.Title));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed($"Marking {card.Title}", ex));
+        }
+        finally
+        {
+            await LoadAsync();
+            _saving.Remove(id);
+        }
+    }
+}

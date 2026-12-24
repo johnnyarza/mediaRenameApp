@@ -1,0 +1,23 @@
+{
+  // F5 builds the solution and starts the app under the debugger.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Media Renamer (Debug)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/src/MediaRenamer.App/bin/Debug/net10.0-windows10.0.17763.0/MediaRenamer.exe",
+      "cwd": "${workspaceFolder}/src/MediaRenamer.App",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "justMyCode": true
+    },
+    {
+      "name": "Attach to Media Renamer",
+      "type": "coreclr",
+      "request": "attach",
+      "processName": "MediaRenamer.exe"
+    }
+  ]
+}

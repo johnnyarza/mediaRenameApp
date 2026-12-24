@@ -1,0 +1,160 @@
+@page "/missing"
+@inherits TrackerPage
+@inject ToastService Toasts
+
+<PageTitle>Missing · Media Renamer</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Missing</h1>
+        <p class="muted">@Subtitle</p>
+    </div>
+</div>
+
+<div class="filters" role="toolbar" aria-label="Filters">
+    <select aria-label="Show" @bind="_show">
+        <option value="0">All shows</option>
+        @foreach (var show in Shows)
+        {
+            <option value="@show.Id">@show.Title</option>
+        }
+    </select>
+    <label class="tick"><input type="checkbox" @bind="_hideSpecials" /> Hide specials</label>
+    <label class="tick"><input type="checkbox" checked="@_withUnmonitored" @onchange="ToggleUnmonitoredAsync" /> Show unmonitored too</label>
+</div>
+
+@if (_episodes is null)
+{
+    <p class="muted">Loading…</p>
+}
+else if (Visible.Count == 0)
+{
+    <div class="empty">
+        <b>Nothing missing</b>
+        <p class="muted">Every aired episode of the monitored seasons is in the library.</p>
+    </div>
+}
+else
+{
+    @foreach (var group in Visible.GroupBy(e => e.SeriesId))
+    {
+        var first = group.First();
+        var open = IsOpen(group.Key, group.Count());
+        var monitored = group.Where(e => e.State == EpisodeState.Missing).Select(e => e.Id).ToList();
+        <section class="season" @key="group.Key">
+            <div class="season-head">
+                <button class="fold" aria-expanded="@open" aria-label="@(open ? "Collapse" : "Expand") @first.SeriesTitle"
+                        @onclick="() => _open[group.Key] = !open">@(open ? "▾" : "▸")</button>
+                <h2 @onclick="() => _open[group.Key] = !open">@first.SeriesTitle</h2>
+                <span class="small muted">@GroupSummary(group)</span>
+                <span class="grow"></span>
+                <a class="small" href="series/@group.Key">Open show</a>
+                @if (monitored.Count > 1)
+                {
+                    <button class="btn small" disabled="@_working" @onclick="() => SetMonitoredAsync(monitored, false, first.SeriesTitle)">Unmonitor all</button>
+                }
+            </div>
+            @if (open)
+            {
+                <div class="table-wrap">
+                    <table class="episodes missing">
+                        <thead>
+                            <tr><th scope="col">Episode</th><th scope="col">Title</th><th scope="col">Aired</th><th scope="col"><span class="visually-hidden">Action</span></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var episode in group)
+                            {
+                                var on = episode.State == EpisodeState.Missing;
+                                <tr @key="episode.Id" class="@(on ? "" : "dim")">
+                                    <td>@Label(episode)</td>
+                                    <td>@episode.Title</td>
+                                    <td class="muted">@AirDateText.Format(episode.AirDate, Today)</td>
+                                    <td class="end">
+                                        <button class="btn small" disabled="@(_saving.Contains(episode.Id))"
+                                                @onclick="() => SetMonitoredAsync([episode.Id], !on, Label(episode))">@(on ? "Unmonitor" : "Monitor")</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    /// <summary>Shows with more missing episodes than this start folded (a long anime would push the rest down).</summary>
+    private const int FoldAbove = 12;
+
+    private IReadOnlyList<EpisodeItem>? _episodes;
+    private int _show;
+    private bool _hideSpecials = true;
+    private bool _withUnmonitored;
+    private bool _working;
+    private readonly HashSet<int> _saving = [];
+    private readonly Dictionary<int, bool> _open = [];
+
+    private IEnumerable<(int Id, string Title)> Shows =>
+        (_episodes ?? []).Select(e => (e.SeriesId, e.SeriesTitle)).Distinct().OrderBy(s => s.SeriesTitle, StringComparer.CurrentCultureIgnoreCase);
+
+    private List<EpisodeItem> Visible =>
+        [.. (_episodes ?? []).Where(e => (_show == 0 || e.SeriesId == _show) && !(_hideSpecials && e.Season == 0))];
+
+    private string Subtitle
+    {
+        get
+        {
+            var count = Visible.Count(e => e.State == EpisodeState.Missing);
+            var episodes = count == 1 ? "1 episode has" : $"{count} episodes have";
+            return $"{episodes} aired but {(count == 1 ? "is" : "are")} not in your library. Only monitored seasons are counted.";
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync() =>
+        _episodes = await UseAsync<LibraryQueries, IReadOnlyList<EpisodeItem>>(q => q.MissingAsync(_withUnmonitored, Gone));
+
+    private async Task ToggleUnmonitoredAsync(ChangeEventArgs e)
+    {
+        _withUnmonitored = e.Value is true;
+        await LoadAsync();
+    }
+
+    private bool IsOpen(int seriesId, int count) => _open.TryGetValue(seriesId, out var open) ? open : count <= FoldAbove;
+
+    private static string GroupSummary(IEnumerable<EpisodeItem> episodes)
+    {
+        var list = episodes.ToList();
+        var missing = list.Count(e => e.State == EpisodeState.Missing);
+        var seasons = list.Select(e => e.Season).Distinct().Order().Select(s => s == 0 ? "Specials" : $"Season {s}").ToList();
+        var where = seasons.Count <= 3 ? string.Join(", ", seasons) : $"{seasons.Count} seasons";
+        var off = list.Count - missing;
+        return $"{missing} missing · {where}" + (off > 0 ? $" · {off} not monitored" : "");
+    }
+
+    private static string Label(EpisodeItem episode) => $"S{episode.Season:00}E{episode.Number:00}";
+
+    private async Task SetMonitoredAsync(IReadOnlyCollection<int> ids, bool monitored, string what)
+    {
+        _saving.UnionWith(ids);
+        var batch = ids.Count > 1;
+        _working |= batch;
+        try
+        {
+            await UseAsync<LibraryEdits>(edits => edits.SetEpisodesMonitoredAsync(ids, monitored, Gone));
+            Toasts.Show(ToastText.EpisodesMonitored(what, ids.Count, monitored));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed("Changing monitored", ex));
+        }
+        finally
+        {
+            await LoadAsync();
+            _saving.ExceptWith(ids);
+            _working &= !batch;
+        }
+    }
+}

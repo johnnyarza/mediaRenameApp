@@ -1,0 +1,332 @@
+@page "/series/{Id:int}"
+@inherits TrackerPage
+@inject ToastService Toasts
+@inject NavigationManager Navigation
+
+<PageTitle>@(_detail?.Series.Title ?? "Show") · Media Renamer</PageTitle>
+
+<a class="back" href="">← Library</a>
+
+@if (_detail is null)
+{
+    <p class="muted">@(_loaded ? "This show isn't in the library any more." : "Loading…")</p>
+}
+else
+{
+    var show = _detail.Series;
+    var today = Today;
+    var episodes = _detail.Seasons.SelectMany(s => s.Episodes).ToList();
+    var next = episodes.Where(e => e.AirDate > today).OrderBy(e => e.AirDate).FirstOrDefault();
+    // "Mark all watched" leaves out episodes that aren't monitored (specials) unless they have a file.
+    var unwatched = episodes.Where(e => Tickable(e, today) && e.State != EpisodeState.NotMonitored && !e.Watched).Select(e => e.Id).ToList();
+    var watched = episodes.Where(e => e.Watched).Select(e => e.Id).ToList();
+
+    <div class="show-head">
+        <div class="show-poster"><Poster Title="@show.Title" Url="@show.PosterUrl" /></div>
+        <div class="show-info">
+            <h1>@show.Title @if (show.Year is { } year) { <span class="muted thin">(@year)</span> }</h1>
+            <div class="chips">
+                <span class="chip tone-neutral">@(show.Library == "Anime" ? "Anime" : "TV")</span>
+                @if (LibraryCard.StatusText(show.Status) is { } status)
+                {
+                    <span class="chip @(status == "Airing" ? "tone-info" : "tone-neutral")">@status</span>
+                }
+                <span class="small muted">
+                    @if (show.TmdbId is { } tmdbId)
+                    {
+                        <a href="https://www.themoviedb.org/tv/@tmdbId" target="_blank" rel="noopener noreferrer">TMDB #@tmdbId</a>
+                        <text> · </text>
+                    }
+                    @(show.FolderName ?? "Added by hand · not in the library")
+                </span>
+            </div>
+            @if (show.Problem is not null)
+            {
+                <p class="banner tone-warning">@show.Problem</p>
+            }
+            @if (show.AddedByHand && episodes.Count == 0)
+            {
+                <p class="banner tone-info">@(Scanning ? "Getting the episodes from TMDB…" : "TMDB has no episodes for this show yet.")</p>
+            }
+            <div class="stats">
+                <div class="stat"><span class="small muted">Aired</span><b>@episodes.Count(e => e.AirDate <= today)</b></div>
+                @if (!show.AddedByHand)
+                {
+                    <div class="stat"><span class="small muted">In library</span><b class="tone-text-success">@show.InLibrary</b></div>
+                    <div class="stat"><span class="small muted">Missing</span><b class="@(show.Missing > 0 ? "tone-text-danger" : "")">@show.Missing</b></div>
+                }
+                <div class="stat"><span class="small muted">Watched</span><b>@watched.Count</b></div>
+                <div class="stat wide">
+                    <span class="small muted">Next episode</span>
+                    <b class="smaller">@(next is null ? "None announced" : $"S{next.Season:00}E{next.Number:00} · {AirDateText.Format(next.AirDate, today)}")</b>
+                </div>
+            </div>
+            <div class="actions">
+                @if (unwatched.Count > 0)
+                {
+                    <button class="btn" disabled="@_working" @onclick="() => SetWatchedAsync(unwatched, true, show.Title)">Mark all watched</button>
+                }
+                else if (watched.Count > 0)
+                {
+                    <button class="btn" disabled="@_working" @onclick="() => SetWatchedAsync(watched, false, show.Title)">Mark all unwatched</button>
+                }
+                @if (show.TmdbId is not null)
+                {
+                    <button class="btn" disabled="@Scanning" @onclick="RefreshAsync">@(Scanning ? "Refreshing…" : "Refresh from TMDB")</button>
+                }
+                @if (show.AddedByHand)
+                {
+                    @if (_confirmRemove)
+                    {
+                        <span class="confirm">
+                            <span class="small">Remove @show.Title and its ticks from the tracker?</span>
+                            <button class="btn" disabled="@_working" @onclick="RemoveAsync">Remove</button>
+                            <button class="btn" @onclick="() => _confirmRemove = false">Keep</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <button class="btn" @onclick="() => _confirmRemove = true">Remove</button>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    @foreach (var season in Ordered(_detail.Seasons))
+    {
+        var open = IsOpen(season);
+        var seasonUnwatched = season.Episodes.Where(e => Tickable(e, today) && !e.Watched).Select(e => e.Id).ToList();
+        var seasonWatched = season.Episodes.Where(e => e.Watched).Select(e => e.Id).ToList();
+        <section class="season" @key="season.Number">
+            <div class="season-head">
+                <button class="fold" aria-expanded="@open" aria-label="@(open ? "Collapse" : "Expand") @SeasonName(season)"
+                        @onclick="() => Toggle(season.Number)">@(open ? "▾" : "▸")</button>
+                <h2 class="@(season.Number == 0 ? "muted" : "")" @onclick="() => Toggle(season.Number)">@SeasonName(season)</h2>
+                <span class="small muted">@SeasonSummary(season, today, show.AddedByHand)</span>
+                <span class="grow"></span>
+                @if (!show.AddedByHand)
+                {
+                    <label class="tick">
+                        <input type="checkbox" checked="@season.Monitored" disabled="@_working"
+                               @onchange="e => SetMonitoredAsync(season, e.Value is true)" />
+                        Monitored
+                    </label>
+                }
+                @if (seasonUnwatched.Count > 0)
+                {
+                    <button class="btn small" disabled="@_working" @onclick="() => SetWatchedAsync(seasonUnwatched, true, SeasonName(season))">Mark season watched</button>
+                }
+                else if (seasonWatched.Count > 0)
+                {
+                    <button class="btn small" disabled="@_working" @onclick="() => SetWatchedAsync(seasonWatched, false, SeasonName(season))">Mark season unwatched</button>
+                }
+            </div>
+            @if (open)
+            {
+                <div class="table-wrap">
+                    <table class="episodes">
+                        <thead>
+                            <tr><th scope="col">Watched</th><th scope="col">#</th><th scope="col">Title</th><th scope="col">Air date</th><th scope="col">Status</th>@if (!show.AddedByHand) { <th scope="col">File</th> }</tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var episode in season.Episodes)
+                            {
+                                var aired = episode.AirDate <= today;
+                                <tr @key="episode.Id" class="@(aired ? "" : "dim")">
+                                    <td>
+                                        <input type="checkbox" checked="@episode.Watched" disabled="@(_saving.Contains(episode.Id) || (!aired && !episode.Watched))"
+                                               aria-label="Watched S@(episode.Season.ToString("00"))E@(episode.Number.ToString("00"))"
+                                               @onchange="e => SetWatchedAsync([episode.Id], e.Value is true, Label(episode))" />
+                                    </td>
+                                    <td class="muted">E@(episode.Number.ToString("00"))</td>
+                                    <td>@episode.Title</td>
+                                    <td class="@(episode == next ? "strong" : "muted")">@AirDateText.Format(episode.AirDate, today)</td>
+                                    <td><span class="chip tone-@StateTone(episode.State)">@StateText(episode, today)</span></td>
+                                    @if (!show.AddedByHand)
+                                    {
+                                        <td class="small muted file" title="@episode.FileName">
+                                            @if (episode.State == EpisodeState.InLibrary && !episode.InJellyfin)
+                                            {
+                                                <span class="tone-text-warning" title="Jellyfin has no episode with this season and episode number in this show (found by folder name or TMDB id), so the watched tick stays here only. Jellyfin may number this show differently.">Not found in Jellyfin · </span>
+                                            }
+                                            @(episode.FileName ?? "–")
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private SeriesDetail? _detail;
+    private bool _loaded;
+    private readonly HashSet<int> _saving = [];
+    private bool _working;
+    private readonly Dictionary<int, bool> _open = [];
+    private bool _confirmRemove;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _open.Clear();
+        _confirmRemove = false;
+        await LoadAsync();
+
+        // Just added by hand: its episodes come with the update that adding asked for.
+        if (_detail is { Series.AddedByHand: true, Seasons.Count: 0 })
+        {
+            _ = ReloadAfterScanAsync(LoadAsync);
+        }
+    }
+
+    // Episodes that can be ticked: the ones with a file, or for a show added by hand the aired ones.
+    /// <summary>
+    /// Can be ticked as watched: it has a file, or it has aired (seen elsewhere, or the file is gone), as the row's own
+    /// checkbox allows. Episodes still to air can't.
+    /// </summary>
+    private static bool Tickable(EpisodeItem episode, DateOnly today) =>
+        episode.State == EpisodeState.InLibrary || episode.AirDate <= today;
+
+    private async Task LoadAsync()
+    {
+        _detail = await UseAsync<LibraryQueries, SeriesDetail?>(q => q.SeriesDetailAsync(Id, Gone));
+        _loaded = true;
+    }
+
+    // Newest season first, specials last.
+    private static IEnumerable<SeasonItem> Ordered(IEnumerable<SeasonItem> seasons) =>
+        seasons.OrderBy(s => s.Number == 0).ThenByDescending(s => s.Number);
+
+    // Only the newest season is open at first.
+    private bool IsOpen(SeasonItem season) =>
+        _open.TryGetValue(season.Number, out var open) ? open : season.Number == _detail!.Seasons.Where(s => s.Number > 0).Max(s => (int?)s.Number);
+
+    private void Toggle(int number) => _open[number] = !IsOpen(_detail!.Seasons.First(s => s.Number == number));
+
+    private static string SeasonName(SeasonItem season) => season.Number == 0 ? "Specials" : $"Season {season.Number}";
+
+    private static string SeasonSummary(SeasonItem season, DateOnly today, bool addedByHand)
+    {
+        var total = season.Episodes.Count;
+        var aired = season.Episodes.Count(e => e.AirDate <= today);
+        var inLibrary = season.Episodes.Count(e => e.State == EpisodeState.InLibrary);
+        var watched = season.Episodes.Count(e => e.Watched);
+        var parts = new List<string> { total == 1 ? "1 episode" : $"{total} episodes" };
+        if (aired < total)
+        {
+            parts.Add($"{aired} aired");
+        }
+
+        if (!addedByHand)
+        {
+            parts.Add(inLibrary == total ? "all in library" : $"{inLibrary} in library");
+        }
+
+        parts.Add($"{watched} watched");
+        if (!season.Monitored && !addedByHand)
+        {
+            parts.Add("not counted as missing");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string StateText(EpisodeItem episode, DateOnly today) => episode.State switch
+    {
+        EpisodeState.InLibrary => "In library",
+        EpisodeState.Missing => "Missing",
+        EpisodeState.Upcoming => AirDateText.Until(episode.AirDate, today),
+        EpisodeState.Aired => "Aired",
+        _ => "Not monitored",
+    };
+
+    private static string StateTone(EpisodeState state) => state switch
+    {
+        EpisodeState.InLibrary => "success",
+        EpisodeState.Missing => "danger",
+        EpisodeState.Upcoming => "info",
+        _ => "neutral",
+    };
+
+    private static string Label(EpisodeItem episode) => $"S{episode.Season:00}E{episode.Number:00}";
+
+    // Only the rows being saved wait (no blinking of the whole table); buttons wait for each other.
+    private async Task SetWatchedAsync(IReadOnlyCollection<int> ids, bool watched, string what)
+    {
+        _saving.UnionWith(ids);
+        var batch = ids.Count > 1;
+        _working |= batch;
+        try
+        {
+            var result = await UseAsync<LibraryEdits, WatchedResult>(edits => edits.SetEpisodesWatchedAsync(ids, watched, Gone));
+            Toasts.Show(ToastText.Watched(result, watched, what));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed($"Marking {what}", ex));
+        }
+        finally
+        {
+            await LoadAsync();
+            _saving.ExceptWith(ids);
+            _working &= !batch;
+        }
+    }
+
+    private async Task SetMonitoredAsync(SeasonItem season, bool monitored)
+    {
+        _working = true;
+        try
+        {
+            await UseAsync<LibraryEdits>(edits => edits.SetSeasonMonitoredAsync(Id, season.Number, monitored, Gone));
+            Toasts.Show(ToastText.Monitored(SeasonName(season), monitored));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed("Changing monitored", ex));
+        }
+        finally
+        {
+            await LoadAsync();
+            _working = false;
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        _working = true;
+        try
+        {
+            var title = _detail!.Series.Title;
+            await UseAsync<LibraryEdits, bool>(edits => edits.RemoveShowAsync(Id, Gone));
+            Toasts.Show($"{title} removed from the tracker.", BadgeTone.Success);
+            Navigation.NavigateTo("");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Toasts.Show(ToastText.Failed("Removing the show", ex));
+            _working = false;
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        await UseAsync<LibraryEdits>(edits => edits.RefreshFromTmdbAsync(Id, Gone));
+        Toasts.Show("Refreshing from TMDB… the page updates when it's done.", BadgeTone.Info);
+        _ = ReloadAfterScanAsync(async () =>
+        {
+            await LoadAsync();
+            Toasts.Show(ScanState.Status.LastError is { } error
+                ? ($"The refresh stopped early: {error}", BadgeTone.Danger)
+                : ("Refreshed from TMDB.", BadgeTone.Success));
+        });
+    }
+}

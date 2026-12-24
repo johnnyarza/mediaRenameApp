@@ -1,0 +1,64 @@
+<!-- The TV, anime, movie and music library folders. DataContext: LibraryViewModel. Used in Settings and in the first-run setup. -->
+<UserControl x:Class="MediaRenamer.App.Features.Settings.Sections.LibraryFoldersSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:settings="clr-namespace:MediaRenamer.App.Features.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance settings:LibraryViewModel, IsDesignTimeCreatable=False}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" MinWidth="88" />
+            <ColumnDefinition Width="*" MaxWidth="560" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TextBlock Grid.Row="0" Margin="0,0,0,8" VerticalAlignment="Center" Text="TV shows" />
+        <ui:TextBox Grid.Row="0" Grid.Column="1" Margin="12,0,0,8"
+                    AutomationProperties.Name="TV shows library folder"
+                    FontFamily="{StaticResource CodeFont}"
+                    PlaceholderText="Not set, for example \\server\Media\TvShows"
+                    Text="{Binding TvFolder}" />
+        <ui:Button Grid.Row="0" Grid.Column="2" Margin="8,0,0,8"
+                   Command="{Binding BrowseTvCommand}"
+                   Content="Browse…" />
+
+        <ui:TextBlock Grid.Row="1" Margin="0,0,0,8" VerticalAlignment="Center" Text="Anime" />
+        <ui:TextBox Grid.Row="1" Grid.Column="1" Margin="12,0,0,8"
+                    AutomationProperties.Name="Anime library folder"
+                    FontFamily="{StaticResource CodeFont}"
+                    PlaceholderText="Not set"
+                    Text="{Binding AnimeFolder}" />
+        <ui:Button Grid.Row="1" Grid.Column="2" Margin="8,0,0,8"
+                   Command="{Binding BrowseAnimeCommand}"
+                   Content="Browse…" />
+
+        <ui:TextBlock Grid.Row="2" Margin="0,0,0,8" VerticalAlignment="Center" Text="Movies" />
+        <ui:TextBox Grid.Row="2" Grid.Column="1" Margin="12,0,0,8"
+                    AutomationProperties.Name="Movies library folder"
+                    FontFamily="{StaticResource CodeFont}"
+                    PlaceholderText="Not set"
+                    Text="{Binding MovieFolder}" />
+        <ui:Button Grid.Row="2" Grid.Column="2" Margin="8,0,0,8"
+                   Command="{Binding BrowseMoviesCommand}"
+                   Content="Browse…" />
+
+        <ui:TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Music" />
+        <ui:TextBox Grid.Row="3" Grid.Column="1" Margin="12,0,0,0"
+                    AutomationProperties.Name="Music library folder"
+                    FontFamily="{StaticResource CodeFont}"
+                    PlaceholderText="Not set, for example \\server\Media\Music"
+                    Text="{Binding MusicFolder}" />
+        <ui:Button Grid.Row="3" Grid.Column="2" Margin="8,0,0,0"
+                   Command="{Binding BrowseMusicCommand}"
+                   Content="Browse…" />
+    </Grid>
+</UserControl>

@@ -1,0 +1,32 @@
+@* A TMDB poster, or the title on a coloured block when there is none. *@
+<div class="poster" style="--hue: @Hue">
+    @if (Url is not null)
+    {
+        <img src="@Url" alt="" loading="lazy" />
+    }
+    else
+    {
+        <span class="poster-title">@Title</span>
+    }
+    @if (Badge is not null)
+    {
+        <span class="badge tone-@Tone.ToString().ToLowerInvariant()">@Badge</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public string? Url { get; set; }
+
+    [Parameter]
+    public string? Badge { get; set; }
+
+    [Parameter]
+    public BadgeTone Tone { get; set; }
+
+    // Same title, same colour: a stable hash (string.GetHashCode changes between runs).
+    private int Hue => Title.Aggregate(17, (hash, c) => unchecked(hash * 31 + c)) is var h ? Math.Abs(h % 360) : 0;
+}

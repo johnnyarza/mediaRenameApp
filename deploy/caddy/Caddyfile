@@ -1,0 +1,23 @@
+# HTTPS for the tracker's web pages, so phones can add it to the home screen as an app.
+# The certificate comes from Let's Encrypt through a DuckDNS name that points at the server's LAN address. Caddy proves
+# it owns the name with a DNS record (the DNS challenge), so nothing has to be open to the internet: the pages are still
+# only reachable at home or over the VPN (WireGuard).
+# Set in docker-compose.yml (from .env): TRACKER_DOMAIN, DUCKDNS_TOKEN and HTTPS_PORT.
+{
+	# Only HTTPS on HTTPS_PORT: no port 80 and no redirect from it (OMV's own web page may use 80 and 443).
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$TRACKER_DOMAIN}:{$HTTPS_PORT:8443} {
+	tls {
+		dns duckdns {$DUCKDNS_TOKEN}
+		# Ask public DNS whether the challenge record is visible yet (a home router may answer slowly or not at all).
+		resolvers 1.1.1.1 8.8.8.8
+	}
+	encode zstd gzip
+	# The tracker service in the same docker-compose.yml. Its live page updates (WebSockets) pass through as they are.
+	reverse_proxy tracker:8080
+}

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The tracker service (phase 2): runs in Docker on the home server, next to Jellyfin. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>MediaRenamer.Tracker</AssemblyName>
+    <RootNamespace>MediaRenamer.Tracker</RootNamespace>
+    <!-- The Dockerfile restores before the .razor files are copied: without this, blazor.web.js is left out of the image. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediaRenamer.Core\MediaRenamer.Core.csproj" />
+    <ProjectReference Include="..\MediaRenamer.Providers\MediaRenamer.Providers.csproj" />
+  </ItemGroup>
+
+</Project>

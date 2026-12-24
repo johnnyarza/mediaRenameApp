@@ -1,0 +1,20 @@
+@* The text under a poster on the Library page (beside it on a phone, with the badge that the poster shows elsewhere). *@
+<div class="card-body">
+    <div class="card-title">@Card.Title</div>
+    <div class="small muted">@Card.Info</div>
+    @if (Card.Badge is not null)
+    {
+        <div class="card-badge"><span class="chip tone-@Card.BadgeTone.ToString().ToLowerInvariant()">@Card.Badge</span></div>
+    }
+    <div class="bar" role="presentation"><span style="width: @(Card.WatchedPercent)%"></span></div>
+    <div class="small muted">@Card.WatchedText</div>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public LibraryCard Card { get; set; } = null!;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

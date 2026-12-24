@@ -1,0 +1,12 @@
+<Project>
+  <!-- Settings shared by every project in the solution. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Product>Media Renamer</Product>
+    <!-- Debug info inside each .dll: line numbers in crash reports, no loose .pdb files next to the exe. -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+</Project>

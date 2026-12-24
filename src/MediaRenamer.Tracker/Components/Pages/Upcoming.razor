@@ -1,0 +1,180 @@
+@page "/upcoming"
+@inherits TrackerPage
+
+<PageTitle>Upcoming · Media Renamer</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Upcoming</h1>
+        <p class="muted">@(IsCalendar ? $"{_month.Title} · monitored seasons only" : $"Next {Days} days · monitored seasons only")</p>
+    </div>
+    <div class="actions">
+        <div class="segmented" role="group" aria-label="View">
+            <a class="@(IsCalendar ? "" : "on")" aria-current="@(IsCalendar ? null : "page")" href="@ViewLink(calendar: false)">List</a>
+            <a class="@(IsCalendar ? "on" : "")" aria-current="@(IsCalendar ? "page" : null)" href="@ViewLink(calendar: true)">Calendar</a>
+        </div>
+        @if (!IsCalendar)
+        {
+            <select aria-label="How far ahead" value="@Days" @onchange="ChangeDaysAsync">
+                @foreach (var days in Ranges)
+                {
+                    <option value="@days">Next @days days</option>
+                }
+            </select>
+        }
+    </div>
+</div>
+
+<div class="filters" role="toolbar" aria-label="Filters">
+    @foreach (var (kind, label) in Kinds)
+    {
+        <button class="pill @(_kind == kind ? "on" : "")" aria-pressed="@(_kind == kind)" @onclick="() => _kind = kind">@label</button>
+    }
+    @if (!IsCalendar)
+    {
+        <span class="sep" aria-hidden="true"></span>
+        <button class="pill @(_nextOnly ? "on" : "")" aria-pressed="@_nextOnly" @onclick="() => _nextOnly = !_nextOnly">Next episode per show</button>
+    }
+    <span class="grow"></span>
+    <input type="search" placeholder="Search shows…" aria-label="Search shows" @bind="_search" @bind:event="oninput" />
+</div>
+
+@if (IsCalendar)
+{
+    <CalendarView Month="_month" Episodes="@(_calendar?.Where(Matches).ToList())" Today="Today" />
+}
+else if (_upcoming is null)
+{
+    <p class="muted">Loading…</p>
+}
+else
+{
+    var today = Today;
+    var recent = _recent!.Where(Matches).ToList();
+    var upcoming = Shown(_upcoming);
+    if (recent.Count > 0)
+    {
+        <section class="day">
+            <h2>Recently aired, not in the library</h2>
+            @foreach (var episode in recent)
+            {
+                <EpisodeRow Episode="episode" Detail="@($"Aired {AirDateText.Format(episode.AirDate, today)}")" Chip="Missing" Tone="BadgeTone.Danger" />
+            }
+        </section>
+    }
+
+    @if (_upcoming.Count == 0)
+    {
+        <div class="empty">
+            <b>Nothing announced for the next @Days days</b>
+            <p class="muted">Shows that are still airing get their new episodes from TMDB once a day.</p>
+        </div>
+    }
+    else if (upcoming.Count == 0)
+    {
+        <div class="empty">
+            <b>Nothing matches these filters</b>
+            <p class="muted">@_upcoming.Count episodes are coming up in the next @Days days.</p>
+        </div>
+    }
+
+    @foreach (var day in upcoming.GroupBy(e => e.AirDate))
+    {
+        <section class="day">
+            <h2>@AirDateText.DayHeading(day.Key, today)</h2>
+            @foreach (var episode in day)
+            {
+                var premiere = episode.Number == 1;
+                <EpisodeRow Episode="episode" Detail="@Detail(episode)"
+                            Chip="@(premiere ? (episode.Season == 1 ? "Series premiere" : "Season premiere") : "Upcoming")"
+                            Tone="@(premiere ? BadgeTone.Neutral : BadgeTone.Info)" />
+            }
+        </section>
+    }
+}
+
+@code {
+    private static readonly (string? Kind, string Label)[] Kinds = [(null, "All"), ("Tv", "TV shows"), ("Anime", "Anime")];
+    private string? _kind;
+    private string? _search;
+    private bool _nextOnly;
+
+    private bool Matches(EpisodeItem episode) =>
+        (_kind is null || episode.Library == _kind)
+        && (string.IsNullOrWhiteSpace(_search) || episode.SeriesTitle.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    // The list is soonest first, so the first episode of each show is its next one.
+    private List<EpisodeItem> Shown(IEnumerable<EpisodeItem> episodes)
+    {
+        var matching = episodes.Where(Matches);
+        return _nextOnly ? [.. matching.DistinctBy(e => e.SeriesId)] : [.. matching];
+    }
+
+    private static readonly int[] Ranges = [7, 30, 90];
+    private IReadOnlyList<EpisodeItem>? _upcoming;
+    private IReadOnlyList<EpisodeItem>? _recent;
+
+    /// <summary>Missing episodes that aired this recently are listed at the top.</summary>
+    private const int RecentDays = 14;
+
+    [SupplyParameterFromQuery(Name = "view")]
+    public string? ViewQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "month")]
+    public string? MonthQuery { get; set; }
+
+    private bool IsCalendar => ViewQuery == "calendar";
+    private CalendarMonth _month = CalendarMonth.Of(DateOnly.MinValue);
+    private IReadOnlyList<EpisodeItem>? _calendar;
+
+    // The other view keeps the days or month chosen; the filters stay as they are (same page).
+    private string ViewLink(bool calendar) => calendar
+        ? Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["view"] = "calendar", ["days"] = null })
+        : Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["view"] = null, ["month"] = null });
+
+    [SupplyParameterFromQuery(Name = "days")]
+    public int? DaysQuery { get; set; }
+
+    private int Days => Ranges.Contains(DaysQuery ?? 0) ? DaysQuery!.Value : 30;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (IsCalendar)
+        {
+            _month = CalendarMonth.Parse(MonthQuery, Today);
+            var (from, to) = _month.Shown;
+            _calendar = await UseAsync<LibraryQueries, IReadOnlyList<EpisodeItem>>(q => q.CalendarAsync(from, to, Gone));
+            return;
+        }
+
+        await LoadListAsync();
+    }
+
+    private async Task LoadListAsync()
+    {
+        var since = Today.AddDays(-RecentDays);
+        var upcoming = await UseAsync<LibraryQueries, IReadOnlyList<EpisodeItem>>(q => q.UpcomingAsync(Days, Gone));
+        var missing = await UseAsync<LibraryQueries, IReadOnlyList<EpisodeItem>>(q => q.MissingAsync(Gone));
+        _recent = [.. missing.Where(e => e.AirDate >= since).OrderByDescending(e => e.AirDate).ThenBy(e => e.SeriesTitle)];
+        _upcoming = [.. upcoming.Where(e => e.State != EpisodeState.NotMonitored)];
+    }
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
+    private Task ChangeDaysAsync(ChangeEventArgs e)
+    {
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("days", int.TryParse(e.Value as string, out var days) ? days : 30));
+        return Task.CompletedTask;
+    }
+
+    private static string Detail(EpisodeItem episode)
+    {
+        var kind = episode.Library == "Anime" ? "Anime" : "TV";
+        return string.IsNullOrWhiteSpace(episode.Title) || episode.Title.StartsWith("Episode ", StringComparison.Ordinal)
+            ? $"{kind} · title not announced yet"
+            : $"{kind} · {episode.Title}";
+    }
+}

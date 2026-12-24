@@ -1,0 +1,114 @@
+<!-- Address and access key of the tracker server. DataContext: TrackerViewModel. -->
+<UserControl x:Class="MediaRenamer.App.Features.Settings.Sections.TrackerSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:settings="clr-namespace:MediaRenamer.App.Features.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance settings:TrackerViewModel, IsDesignTimeCreatable=False}">
+    <StackPanel>
+        <ui:TextBlock Margin="0,0,0,8"
+                      Text="The tracker runs in Docker on your NAS and keeps track of what is in your library. Enter its address and the access key from its .env file. The key is stored encrypted, readable only by your Windows user."
+                      TextWrapping="Wrap" />
+
+        <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="560" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ui:TextBox Margin="0,0,0,8"
+                        AutomationProperties.Name="Tracker address"
+                        PlaceholderText="http://192.168.1.50:8085"
+                        Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" />
+            <ui:PasswordBox Grid.Row="1"
+                            AutomationProperties.Name="Tracker access key"
+                            Password="{Binding AccessKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="Access key" />
+            <StackPanel Grid.Row="1"
+                        Grid.Column="1"
+                        Orientation="Horizontal">
+                <ui:Button MinWidth="96"
+                           Margin="8,0,0,0"
+                           Appearance="Primary"
+                           Command="{Binding SaveCommand}"
+                           Content="Test and save" />
+                <ui:Button Margin="8,0,0,0"
+                           Command="{Binding RemoveCommand}"
+                           Content="Remove"
+                           Visibility="{Binding HasSavedServer, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </Grid>
+
+        <ui:ProgressRing Width="20"
+                         Height="20"
+                         Margin="0,0,0,8"
+                         HorizontalAlignment="Left"
+                         IsIndeterminate="True"
+                         Visibility="{Binding SaveCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+
+        <ui:InfoBar Title="{Binding StatusTitle}"
+                    IsClosable="True"
+                    IsOpen="{Binding IsStatusOpen, Mode=TwoWay}"
+                    Message="{Binding StatusMessage}"
+                    Severity="{Binding StatusSeverity}" />
+
+        <!-- Without a server: the menu line and the Move dialog note can be turned off -->
+        <CheckBox Margin="0,8,0,0"
+                  Content="Remind me in the menu and the Move dialog that no tracker is set up"
+                  IsChecked="{Binding RemindWhenNotSetUp}"
+                  Visibility="{Binding HasSavedServer, Converter={StaticResource InverseBoolToVisibility}}" />
+
+        <!-- Jellyfin: shown once the tracker server is saved -->
+        <StackPanel Margin="0,16,0,0" Visibility="{Binding HasSavedServer, Converter={StaticResource BoolToVisibility}}">
+            <ui:TextBlock FontTypography="BodyStrong" Text="Jellyfin" />
+            <ui:TextBlock Margin="0,2,0,8"
+                          Text="{Binding JellyfinSummary}"
+                          TextWrapping="Wrap" />
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="560" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ui:TextBox Margin="0,0,0,8"
+                            AutomationProperties.Name="Jellyfin address"
+                            PlaceholderText="http://192.168.1.50:8096"
+                            Text="{Binding JellyfinAddress, UpdateSourceTrigger=PropertyChanged}" />
+                <ui:TextBox Grid.Row="1"
+                            Margin="0,0,0,8"
+                            AutomationProperties.Name="Jellyfin user name"
+                            PlaceholderText="Jellyfin user name"
+                            Text="{Binding JellyfinUserName, UpdateSourceTrigger=PropertyChanged}" />
+                <ui:PasswordBox Grid.Row="2"
+                                AutomationProperties.Name="Jellyfin password"
+                                Password="{Binding JellyfinPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="Password" />
+                <StackPanel Grid.Row="2"
+                            Grid.Column="1"
+                            Orientation="Horizontal">
+                    <ui:Button MinWidth="96"
+                               Margin="8,0,0,0"
+                               Appearance="Primary"
+                               Command="{Binding ConnectJellyfinCommand}"
+                               Content="Connect" />
+                    <ui:Button Margin="8,0,0,0"
+                               Command="{Binding DisconnectJellyfinCommand}"
+                               Content="Disconnect"
+                               Visibility="{Binding IsJellyfinConnected, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Grid>
+            <ui:TextBlock Text="The tracker signs in with this Jellyfin user and keeps only Jellyfin's access token, not the password. Use an administrator, so it can ask Jellyfin to rescan after you rename files in the library."
+                          TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

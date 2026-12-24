@@ -1,0 +1,15 @@
+# Store text with LF in the repo and let Git pick the line ending on checkout.
+* text=auto
+
+# Windows-only files keep CRLF.
+*.sln   text eol=crlf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Binary
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.exe   binary
+*.dll   binary
