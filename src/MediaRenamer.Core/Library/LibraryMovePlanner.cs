@@ -36,7 +36,7 @@ public static class LibraryMovePlanner
                 continue;
             }
 
-            root = root.TrimEnd('\\', '/');
+            root = RootFor(item, root.TrimEnd('\\', '/'), roots, disk);
             var (folder, folderChain) = FolderFor(item, root, disk);
             var target = Path.Combine(folder, Path.GetFileName(item.VideoPath));
             var replace = false;
@@ -121,6 +121,41 @@ public static class LibraryMovePlanner
 
         return item.SeasonFolderName is null || !disk.FolderNames(folder).Any(LibraryFolderMatcher.IsSeasonFolder);
     }
+
+    /// <summary>
+    /// TV or anime: where the library already has the show. Which one TMDB's data points at (Japanese animation is anime)
+    /// can differ from where the user keeps a show, Chinese animation in the anime library for one. So the show's folder in
+    /// the other library (tagged, or named like it, not only where it was downloaded) moves it there, and so does a file
+    /// that already sits in the other library; otherwise it goes where its kind says.
+    /// </summary>
+    private static string RootFor(LibraryItem item, string root, IReadOnlyDictionary<LibraryKind, string> roots, ILibraryDisk disk)
+    {
+        LibraryKind? otherKind = item.Kind switch
+        {
+            LibraryKind.Tv => LibraryKind.Anime,
+            LibraryKind.Anime => LibraryKind.Tv,
+            _ => null,
+        };
+        if (otherKind is not { } kind || !roots.TryGetValue(kind, out var other) || string.IsNullOrWhiteSpace(other))
+        {
+            return root;
+        }
+
+        other = other.TrimEnd('\\', '/');
+        if (string.Equals(other, root, StringComparison.OrdinalIgnoreCase) || HasShowFolder(item, root, disk))
+        {
+            return root;
+        }
+
+        return HasShowFolder(item, other, disk) || (IsInside(item.VideoPath, other) && !IsInside(item.VideoPath, root)) ? other : root;
+    }
+
+    private static bool HasShowFolder(LibraryItem item, string root, ILibraryDisk disk) =>
+        LibraryFolderMatcher.FindShowFolder(disk.FolderNames(root), item.FolderName, item.TmdbId, item.Title, item.Year, item.OtherFolderId) is { } name
+        && !IsDownloadFolder(item, root, name, disk);
+
+    private static bool IsInside(string path, string folder) =>
+        path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <returns>The folder the item goes into, and the folders below the root on the way, each marked new or existing.</returns>
     private static (string Folder, List<(string Name, bool IsNew)> Chain) FolderFor(LibraryItem item, string root, ILibraryDisk disk)

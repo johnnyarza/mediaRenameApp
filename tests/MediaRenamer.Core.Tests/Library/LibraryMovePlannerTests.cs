@@ -172,6 +172,53 @@ public class LibraryMovePlannerTests
         Assert.Equal(Path.Combine(Tv, "breaking bad", "Season 02", "Breaking Bad - S02E02.mkv"), plan.Jobs[0].File.TargetPath);
     }
 
+    private static readonly string Anime = Path.Combine(Path.GetTempPath(), "lib", "Animes");
+    private static readonly Dictionary<LibraryKind, string> VideoRoots = new() { [LibraryKind.Tv] = Tv, [LibraryKind.Anime] = Anime };
+
+    [Fact]
+    public void A_show_TMDB_calls_TV_joins_its_folder_in_the_anime_library()
+    {
+        // Chinese animation isn't anime to TMDB's data, but the user keeps it with the anime.
+        var disk = new FakeDisk();
+        disk.Folders[Anime] = ["Breaking Bad (2008) [tmdbid-1396]"];
+
+        var plan = LibraryMovePlanner.Plan([Episode(3)], VideoRoots, new LibraryMoveOptions(), disk);
+
+        Assert.Equal(Path.Combine(Anime, "Breaking Bad (2008) [tmdbid-1396]", "Season 01", "Breaking Bad - S01E03.mkv"), plan.Jobs[0].File.TargetPath);
+    }
+
+    [Fact]
+    public void A_file_already_in_the_anime_library_stays_in_it()
+    {
+        var disk = new FakeDisk();
+        disk.Folders[Anime] = ["breaking bad"];
+        var item = Episode(1) with { VideoPath = Path.Combine(Anime, "breaking bad", "Breaking Bad - S01E01.mkv") };
+
+        var plan = LibraryMovePlanner.Plan([item], VideoRoots, new LibraryMoveOptions(), disk);
+
+        Assert.Equal(Path.Combine(Anime, "Breaking Bad (2008) [tmdbid-1396]", "Season 01", "Breaking Bad - S01E01.mkv"), plan.Jobs[0].File.TargetPath);
+    }
+
+    [Fact]
+    public void The_show_folder_in_its_own_library_wins_over_the_other()
+    {
+        var disk = new FakeDisk();
+        disk.Folders[Tv] = ["Breaking Bad"];
+        disk.Folders[Anime] = ["Breaking Bad (2008) [tmdbid-1396]"];
+
+        var plan = LibraryMovePlanner.Plan([Episode(2)], VideoRoots, new LibraryMoveOptions(), disk);
+
+        Assert.StartsWith(Path.Combine(Tv, "Breaking Bad") + Path.DirectorySeparatorChar, plan.Jobs[0].File.TargetPath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_new_show_from_downloads_goes_where_its_kind_says()
+    {
+        var plan = LibraryMovePlanner.Plan([Episode(1)], VideoRoots, new LibraryMoveOptions(), new FakeDisk());
+
+        Assert.StartsWith(Tv + Path.DirectorySeparatorChar, plan.Jobs[0].File.TargetPath, StringComparison.Ordinal);
+    }
+
     private static readonly string Music = Path.Combine(Path.GetTempPath(), "lib", "Music");
 
     private static LibraryItem Song(string name, params string[] art) => new(
