@@ -78,11 +78,14 @@ public class TmdbMetadataProviderTests
     }
 
     [Theory]
-    [InlineData("""[{"id":16,"name":"Animation"},{"id":35,"name":"Comedy"}]""", "ja", """["JP"]""", true)]
-    [InlineData("""[{"id":16,"name":"Animation"}]""", "en", """["JP"]""", true)]
-    [InlineData("""[{"id":16,"name":"Animation"}]""", "en", """["US"]""", false)]
-    [InlineData("""[{"id":18,"name":"Drama"}]""", "ja", """["JP"]""", false)]
-    public async Task Knows_japanese_animation_as_anime(string genres, string language, string countries, bool anime)
+    [InlineData("""[{"id":16,"name":"Animation"},{"id":35,"name":"Comedy"}]""", "ja", """["JP"]""", true, true)]
+    [InlineData("""[{"id":16,"name":"Animation"}]""", "en", """["JP"]""", true, true)]
+    [InlineData("""[{"id":16,"name":"Animation"}]""", "en", """["US"]""", false, false)]
+    [InlineData("""[{"id":18,"name":"Drama"}]""", "ja", """["JP"]""", false, false)]
+    [InlineData("""[{"id":16,"name":"Animation"}]""", "zh", """["CN"]""", false, true)]
+    [InlineData("""[{"id":16,"name":"Animation"}]""", "ko", """["KR"]""", false, true)]
+    [InlineData("""[{"id":18,"name":"Drama"}]""", "zh", """["CN"]""", false, false)]
+    public async Task Knows_japanese_animation_as_anime(string genres, string language, string countries, bool anime, bool eastAsian)
     {
         var http = new StubHttpHandler().Returns($$"""
             {"id":120089,"name":"SPY x FAMILY","first_air_date":"2022-04-09","seasons":[],
@@ -92,6 +95,7 @@ public class TmdbMetadataProviderTests
         var show = await new TmdbMetadataProvider(TmdbTestClient.Create(http)).GetShowAsync(120089);
 
         Assert.Equal(anime, show.IsAnime);
+        Assert.Equal(eastAsian, show.IsEastAsianAnimation);
     }
 
     [Fact]

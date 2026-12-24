@@ -68,6 +68,7 @@ public sealed class TmdbMetadataProvider(TmdbClient client) : IMetadataProvider
             Status = EmptyToNull(show.Status),
             NextEpisodeAirDate = DateOf(show.NextEpisodeToAir?.AirDate),
             IsAnime = IsAnime(show),
+            IsEastAsianAnimation = IsEastAsianAnimation(show),
         };
     }
 
@@ -76,6 +77,15 @@ public sealed class TmdbMetadataProvider(TmdbClient client) : IMetadataProvider
         show.Genres?.Any(g => g.Id == AnimationGenre) == true
         && (string.Equals(show.OriginalLanguage, "ja", StringComparison.OrdinalIgnoreCase)
             || show.OriginCountry?.Contains("JP", StringComparer.OrdinalIgnoreCase) == true);
+
+    private static readonly string[] EastAsianLanguages = ["ja", "zh", "cn", "ko"];
+    private static readonly string[] EastAsianCountries = ["JP", "CN", "KR", "TW", "HK"];
+
+    /// <summary>Animation from Japan, China, Korea or Taiwan, by TMDB's country or original language.</summary>
+    private static bool IsEastAsianAnimation(TmdbShow show) =>
+        show.Genres?.Any(g => g.Id == AnimationGenre) == true
+        && (EastAsianLanguages.Contains(show.OriginalLanguage ?? "", StringComparer.OrdinalIgnoreCase)
+            || show.OriginCountry?.Any(c => EastAsianCountries.Contains(c, StringComparer.OrdinalIgnoreCase)) == true);
 
     public async Task<SeasonDetails> GetSeasonAsync(int showId, int seasonNumber, CancellationToken cancellationToken = default)
     {

@@ -42,8 +42,14 @@ public sealed partial class RenameGroup : ObservableObject
 
     public bool HasAbsoluteNumbers => Rows.Any(r => r.Item.Parsed.Numbering == EpisodeNumbering.Absolute);
 
-    /// <summary>Goes into the anime library: files with absolute numbers, or a show TMDB lists as Japanese animation.</summary>
-    public bool IsAnime => HasAbsoluteNumbers || Show?.IsAnime == true;
+    /// <summary>
+    /// Goes into the anime library: files with absolute numbers, a show TMDB lists as Japanese animation, or (Settings →
+    /// Anime, <see cref="EastAsianIsAnime"/>) as Chinese, Korean or Taiwanese animation.
+    /// </summary>
+    public bool IsAnime => HasAbsoluteNumbers || Show?.IsAnime == true || (EastAsianIsAnime && Show?.IsEastAsianAnimation == true);
+
+    /// <summary>Settings → Anime when the group was made: East Asian animation counts as anime.</summary>
+    public bool EastAsianIsAnime { get; init; } = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMatching), nameof(NeedsMatch), nameof(IsFailed))]

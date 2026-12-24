@@ -48,6 +48,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedTheme = current.Theme;
         AbsoluteNumbering = current.Anime.AbsoluteNumbering;
         PreferNewerVersions = current.Anime.PreferNewerVersions;
+        EastAsianAnimationIsAnime = current.Anime.EastAsianAnimationIsAnime;
         WriteMusicTags = current.Music.WriteTags;
         VideoExtensions = current.Files.VideoExtensions;
         SidecarExtensions = current.Files.SidecarExtensions;
@@ -97,6 +98,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnPreferNewerVersionsChanged(bool value) => SaveAnime();
 
+    [ObservableProperty]
+    private bool _eastAsianAnimationIsAnime;
+
+    partial void OnEastAsianAnimationIsAnimeChanged(bool value) => SaveAnime();
+
     /// <summary>Settings → Music: write MusicBrainz's tags to albums found there.</summary>
     [ObservableProperty]
     private bool _writeMusicTags;
@@ -115,7 +121,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _settings.Update(s => s with
             {
-                Anime = new AnimeSettings { AbsoluteNumbering = AbsoluteNumbering, PreferNewerVersions = PreferNewerVersions },
+                Anime = new AnimeSettings
+                {
+                    AbsoluteNumbering = AbsoluteNumbering,
+                    PreferNewerVersions = PreferNewerVersions,
+                    EastAsianAnimationIsAnime = EastAsianAnimationIsAnime,
+                },
             });
         }
     }

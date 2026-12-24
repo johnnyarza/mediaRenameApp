@@ -30,6 +30,12 @@ public sealed record ShowDetails(
     /// <summary>Japanese animation (TMDB: Animation, from Japan): it goes into the anime library even with S01E01 names.</summary>
     public bool IsAnime { get; init; }
 
+    /// <summary>
+    /// Animation from Japan, China, Korea or Taiwan (TMDB has no anime genre: Animation, and that country or language).
+    /// Settings → Anime decides whether the ones from outside Japan (donghua, aeni) go into the anime library too.
+    /// </summary>
+    public bool IsEastAsianAnimation { get; init; }
+
     /// <summary>When the next episode airs, if TMDB knows it.</summary>
     public DateOnly? NextEpisodeAirDate { get; init; }
 
