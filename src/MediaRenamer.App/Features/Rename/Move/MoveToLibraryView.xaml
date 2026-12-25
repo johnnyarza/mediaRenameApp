@@ -161,9 +161,9 @@
             <ui:TextBlock Margin="28,-2,0,0"
                           FontTypography="Caption"
                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                          Text="Off for files from the watch folder: it stays where it is, for the next downloads."
+                          Text="{Binding KeepReason}"
                           TextWrapping="Wrap"
-                          Visibility="{Binding FromWatchFolder, Converter={StaticResource BoolToVisibility}}" />
+                          Visibility="{Binding KeepReason, Converter={StaticResource EmptyToCollapsed}}" />
             <CheckBox Margin="0,4,0,0"
                       IsChecked="{Binding TagFolders}"
                       Visibility="{Binding HasUntaggedFolders, Converter={StaticResource BoolToVisibility}}">

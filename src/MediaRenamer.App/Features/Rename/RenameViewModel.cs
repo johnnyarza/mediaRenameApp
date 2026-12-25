@@ -1368,7 +1368,7 @@ public sealed partial class RenameViewModel : ObservableObject
         }
 
         // Never for files from the watch folder (also when moved without asking): their folder is where downloads arrive.
-        if (deleteEmptySourceFolders && !WatchedSources.AnyIn(items, _settings.Current.Watch.Folders))
+        if (deleteEmptySourceFolders && !KeptSources.AnyInWatchFolder(items, _settings.Current.Watch.Folders))
         {
             await _cleanup.RunAsync(journal, roots.Values);
         }
@@ -1414,7 +1414,7 @@ public sealed partial class RenameViewModel : ObservableObject
                     {
                         MoveSidecars = choice.Options.MoveSidecars,
                         IfFileExists = choice.Options.IfFileExists,
-                        DeleteEmptySourceFolders = choice.FromWatchFolder ? library.DeleteEmptySourceFolders : choice.DeleteEmptySourceFolders,
+                        DeleteEmptySourceFolders = choice.DeleteLocked ? library.DeleteEmptySourceFolders : choice.DeleteEmptySourceFolders,
                     };
                 }
             }

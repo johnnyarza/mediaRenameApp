@@ -25,6 +25,8 @@ public class FolderIdentityTests
         Assert.True(FolderIdentity.IsSameOrInside(Path.Combine(real, "Show.S01"), otherName));
         Assert.True(FolderIdentity.IsSameOrInside(Path.Combine(otherName, "Show.S01"), real));
         Assert.False(FolderIdentity.IsSameOrInside(temp.Path, otherName));
+        Assert.True(FolderIdentity.IsSame(real, otherName + Path.DirectorySeparatorChar));
+        Assert.False(FolderIdentity.IsSame(Path.Combine(real, "Show.S01"), otherName));
     }
 
     [Fact]

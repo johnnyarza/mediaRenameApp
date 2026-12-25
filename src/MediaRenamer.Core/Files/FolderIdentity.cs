@@ -43,6 +43,19 @@ public static class FolderIdentity
         return false;
     }
 
+    /// <summary>True when the two paths are the same folder.</summary>
+    public static bool IsSame(string a, string b)
+    {
+        var x = Trim(a);
+        var y = Trim(b);
+        if (x.Length == 0 || y.Length == 0)
+        {
+            return false;
+        }
+
+        return string.Equals(x, y, StringComparison.OrdinalIgnoreCase) || (IdOf(x) is { } id && IdOf(y) == id);
+    }
+
     /// <summary>The ids of the folder and of every folder above it: a folder with one of these is it or holds it.</summary>
     public static IReadOnlySet<Id> SelfAndParents(string folder)
     {

@@ -25,6 +25,7 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
     /// <param name="trackerNotes">The notes about shows and movies added by hand on the tracker, when they come.</param>
     /// <param name="tracker">How the link to the tracker stands, for the note about a missing connection.</param>
     /// <param name="watchFolders">Settings → Watch folder: files from there never have their source folder deleted.</param>
+    /// <remarks>Files right in a library folder (from Settings) have no source folder to delete either.</remarks>
     public MoveToLibraryViewModel(
         IReadOnlyList<LibraryItem> items,
         LibrarySettings library,
@@ -41,8 +42,8 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
         }
 
         _moveSidecars = library.MoveSidecars;
-        FromWatchFolder = WatchedSources.AnyIn(items, watchFolders ?? []);
-        _deleteEmptySourceFolders = library.DeleteEmptySourceFolders && !FromWatchFolder;
+        KeepReason = KeptSources.Why(items, watchFolders ?? [], roots.Values.OfType<string>());
+        _deleteEmptySourceFolders = library.DeleteEmptySourceFolders && KeepReason is null;
         _ifFileExists = library.IfFileExists;
         HasSidecars = items.Any(i => i.SidecarPaths.Count > 0);
         Heading = items.Count == 1 ? "1 file renamed" : $"{items.Count} files renamed";
@@ -120,10 +121,13 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
     [ObservableProperty]
     private bool _deleteEmptySourceFolders;
 
-    /// <summary>Files come from the watch folder: "Delete the source folder" is off and can't be turned on.</summary>
-    public bool FromWatchFolder { get; }
+    /// <summary>
+    /// Why "Delete the source folder" is off and can't be turned on (files from the watch folder, or right in a library
+    /// folder); null when it can be.
+    /// </summary>
+    public string? KeepReason { get; }
 
-    public bool CanDeleteSourceFolders => !FromWatchFolder;
+    public bool CanDeleteSourceFolders => KeepReason is null;
 
     [ObservableProperty]
     private ExistingFileChoice _ifFileExists;
@@ -185,9 +189,9 @@ public sealed partial class MoveToLibraryViewModel : ObservableObject
         move,
         Folders.ToDictionary(f => f.Kind, f => f.CleanPath),
         Options,
-        DeleteEmptySourceFolders && !FromWatchFolder,
+        DeleteEmptySourceFolders && CanDeleteSourceFolders,
         Remember,
-        FromWatchFolder)
+        !CanDeleteSourceFolders)
     {
         TagFolders = TagFolders ? UntaggedFolders : [],
     };
