@@ -506,14 +506,40 @@ public sealed class RenameEngine
     /// again replaces its old line; one deleted since loses it.
     /// </summary>
     /// <param name="checkedFolders">The folders this clean-up looked at (on a retry: the ones left last time).</param>
-    public void RecordFoldersLeft(RenameJournal journal, IEnumerable<string> checkedFolders, FolderCleanup cleanup)
+    /// <param name="cameBack">The folders were deleted before and are back (the second look): the ones left are marked so.</param>
+    public void RecordFoldersLeft(RenameJournal journal, IEnumerable<string> checkedFolders, FolderCleanup cleanup, bool cameBack = false)
     {
         var comparer = StringComparer.OrdinalIgnoreCase;
         var gone = new HashSet<string>(checkedFolders.Concat(cleanup.Deleted).Select(f => f.TrimEnd('\\', '/')), comparer);
-        var left = journal.FoldersLeft.Where(f => !gone.Contains(f.Folder)).ToList();
-        left.AddRange(cleanup.Left.Where(f => !left.Any(l => comparer.Equals(l.Folder, f.Folder))));
+        var before = journal.FoldersLeft;
+        var left = before.Where(f => !gone.Contains(f.Folder)).ToList();
+
+        // A folder that came back stays marked when Try again leaves it again: only its going clears the warning.
+        left.AddRange(cleanup.Left
+            .Where(f => !left.Any(l => comparer.Equals(l.Folder, f.Folder)))
+            .Select(f => f with { CameBack = cameBack || before.Any(b => b.CameBack && comparer.Equals(b.Folder, f.Folder)) }));
         journal.FoldersLeft = left;
         TrySave(journal);
+    }
+
+    /// <summary>
+    /// Drops the folders left that are gone since (deleted in Explorer), so their warning goes too. Only when the folder
+    /// above is there: a share that can't be reached says nothing about the folder.
+    /// </summary>
+    /// <returns>True when a line was dropped (the journal is saved).</returns>
+    public bool ForgetFoldersGone(RenameJournal journal)
+    {
+        var left = journal.FoldersLeft
+            .Where(f => Directory.Exists(f.Folder) || Path.GetDirectoryName(f.Folder) is not { } parent || !Directory.Exists(parent))
+            .ToList();
+        if (left.Count == journal.FoldersLeft.Count)
+        {
+            return false;
+        }
+
+        journal.FoldersLeft = left;
+        TrySave(journal);
+        return true;
     }
 
     /// <summary>Deletes the files a journal kept as backups (replaced files, set-aside leftovers), and backup folders left empty.</summary>

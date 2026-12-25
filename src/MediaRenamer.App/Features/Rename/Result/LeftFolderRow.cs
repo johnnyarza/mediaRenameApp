@@ -19,6 +19,9 @@ public sealed partial class LeftFolderRow(LeftFolder folder)
 
     public string Reason => Folder.Reason switch
     {
+        LeftFolderReason.StillHasFiles when Folder.CameBack && Folder.FileCount > 0 =>
+            $"Came back after Jellyfin's scan and was kept: it holds {Files(Folder.FileCount)} now ({Examples()}).",
+        LeftFolderReason.StillHasFiles when Folder.CameBack => "Came back after Jellyfin's scan and was kept: something new is in it.",
         LeftFolderReason.InUse => "Couldn't delete it: a file in it is in use.",
         LeftFolderReason.NoPermission => "Couldn't delete it: you don't have permission, or a file in it is in use.",
         LeftFolderReason.Unreachable => "Couldn't check it: the folder can't be reached.",
@@ -29,6 +32,8 @@ public sealed partial class LeftFolderRow(LeftFolder folder)
 
     public string? Hint => Folder.Reason switch
     {
+        LeftFolderReason.StillHasFiles when Folder.CameBack =>
+            "Open it and check: if nothing in it is needed, delete it in Explorer. The warning goes when the folder does.",
         LeftFolderReason.InUse => "If a torrent app is still seeding it, remove the torrent (keep the files), then press Try again.",
         LeftFolderReason.NoPermission => "Close any program using it and press Try again. If that doesn't help, check the folder's permissions on the server.",
         LeftFolderReason.Unreachable => "Check the connection to the server, then press Try again.",

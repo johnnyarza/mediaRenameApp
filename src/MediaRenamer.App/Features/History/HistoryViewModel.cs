@@ -28,8 +28,9 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     public HistoryViewModel(
         JournalStore store, RenameEngine engine, ISnackbarService snackbar, TrackerNotifier notifier, SourceFolderCleanup cleanup,
-        ILogger<HistoryViewModel> log)
+        FolderAlerts alerts, ILogger<HistoryViewModel> log)
     {
+        Alerts = alerts;
         _log = log;
         _cleanup = cleanup;
         _cleanup.Rechecked += async journal =>
@@ -47,6 +48,9 @@ public sealed partial class HistoryViewModel : ObservableObject
     }
 
     public ObservableCollection<HistoryItem> Items { get; } = [];
+
+    /// <summary>The batches with a source folder to look at, for the bar above the list.</summary>
+    public FolderAlerts Alerts { get; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UndoCommand), nameof(RetryFailedCommand), nameof(RetryFolderCleanupCommand))]
@@ -69,7 +73,12 @@ public sealed partial class HistoryViewModel : ObservableObject
         IReadOnlyList<RenameJournal> journals;
         try
         {
-            journals = await Task.Run(_store.LoadAll);
+            journals = await Task.Run(() =>
+            {
+                var all = _store.LoadAll();
+                Alerts.Forget(all); // A folder deleted in Explorer since: its warning goes.
+                return all;
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -87,6 +96,21 @@ public sealed partial class HistoryViewModel : ObservableObject
 
         IsEmpty = Items.Count == 0;
         Selected = Items.FirstOrDefault(i => i.Journal.Id == selectId) ?? Items.FirstOrDefault();
+        Alerts.Update(journals);
+    }
+
+    /// <summary>"Show": selects the next batch with a source folder to look at, from the top again after the last.</summary>
+    [RelayCommand]
+    private void ShowNextAlert()
+    {
+        var withAlert = Items.Where(i => i.HasFolderAlert).ToList();
+        if (withAlert.Count == 0)
+        {
+            return;
+        }
+
+        var current = Selected is null ? -1 : withAlert.IndexOf(Selected);
+        Selected = withAlert[(current + 1) % withAlert.Count];
     }
 
     [RelayCommand(CanExecute = nameof(CanUndo))]

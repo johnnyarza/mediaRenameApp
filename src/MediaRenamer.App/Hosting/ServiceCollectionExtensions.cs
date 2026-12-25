@@ -145,6 +145,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<HistoryPage>();
         services.AddSingleton<HistoryViewModel>();
+        services.AddSingleton<FolderAlerts>();
 
         services.AddSingleton<TrackingPage>();
         services.AddSingleton<TrackingViewModel>();

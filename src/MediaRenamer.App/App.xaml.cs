@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using MediaRenamer.App.Features.History;
 using MediaRenamer.App.Features.Rename;
 using MediaRenamer.App.Features.Tracking;
 using MediaRenamer.App.Hosting;
@@ -324,6 +325,11 @@ public partial class App : Application
                     case NotificationClick.Undo:
                         navigation.Navigate(typeof(WatchFolderPage));
                         await _host.Services.GetRequiredKeyedService<RenameViewModel>(RenameViewModel.WatchKey).UndoFromNotificationAsync(click.Value);
+                        break;
+                    case NotificationClick.History:
+                        _host.Services.GetRequiredService<HistoryViewModel>().Select(click.Value);
+                        navigation.Navigate(typeof(HistoryPage));
+                        await _host.Services.GetRequiredService<HistoryViewModel>().RefreshAsync();
                         break;
                     case NotificationClick.TrackerPage:
                         navigation.Navigate(typeof(TrackingPage));

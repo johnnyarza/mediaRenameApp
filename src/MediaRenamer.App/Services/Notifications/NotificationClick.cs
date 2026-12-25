@@ -5,7 +5,7 @@ namespace MediaRenamer.App.Services.Notifications;
 /// click from the notification centre after the app was closed still says what to open.
 /// </summary>
 /// <param name="Action">One of the constants below.</param>
-/// <param name="Value">A batch id for <see cref="Undo"/>, a tracker page for <see cref="TrackerPage"/>.</param>
+/// <param name="Value">A batch id for <see cref="Undo"/> and <see cref="History"/>, a tracker page for <see cref="TrackerPage"/>.</param>
 public sealed record NotificationClick(string Action, string Value = "")
 {
     /// <summary>Show the window.</summary>
@@ -16,6 +16,9 @@ public sealed record NotificationClick(string Action, string Value = "")
 
     /// <summary>Undo a batch the watch folder renamed and moved.</summary>
     public const string Undo = "undo";
+
+    /// <summary>Open History at a batch (a source folder came back).</summary>
+    public const string History = "history";
 
     /// <summary>Open a tracker page in the Tracker screen.</summary>
     public const string TrackerPage = "tracker";

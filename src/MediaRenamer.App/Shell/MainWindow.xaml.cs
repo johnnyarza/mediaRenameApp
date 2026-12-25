@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using MediaRenamer.App.Features.History;
 using MediaRenamer.App.Features.Rename;
 using MediaRenamer.App.Features.Settings;
 using MediaRenamer.App.Features.Setup;
@@ -26,6 +27,7 @@ public partial class MainWindow
         SetupView setup,
         TrackerHealthMonitor trackerHealth,
         SettingsPage settingsPage,
+        FolderAlerts folderAlerts,
         [FromKeyedServices(RenameViewModel.WatchKey)] RenameViewModel watchList)
     {
         _layout = layout;
@@ -34,6 +36,7 @@ public partial class MainWindow
         InitializeComponent();
         TrackerStatusItem.DataContext = trackerHealth;
         WatchFolderItem.DataContext = watchList;
+        HistoryNavItem.DataContext = folderAlerts;
         Activated += (_, _) => trackerHealth.CheckIfStale();
         WindowBackdropType = AppThemeService.Backdrop;
 
@@ -50,6 +53,7 @@ public partial class MainWindow
             _layout.Update(ActualWidth);
             ApplyBreakpoint(_layout.Breakpoint);
             trackerHealth.Start();
+            _ = folderAlerts.RefreshAsync();
             if (setup.ViewModel.IsNeeded)
             {
                 ShowSetup(setup);

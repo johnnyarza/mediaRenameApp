@@ -39,8 +39,10 @@ public sealed class HistoryItem
         Status = journal.UndoneBy is not null ? "Undone"
             : journal.State == JournalState.Interrupted ? "Interrupted"
             : failed > 0 ? $"{failed} failed"
+            : journal.FoldersLeft.Any(f => f.CameBack) ? "Folder came back"
             : journal.FoldersLeft.Count(f => f.IsProblem) is > 0 and var folders ? (folders == 1 ? "1 folder left" : $"{folders} folders left")
             : null;
+        HasFolderAlert = FolderAlerts.HasAlert(journal);
     }
 
     public RenameJournal Journal { get; }
@@ -56,6 +58,9 @@ public sealed class HistoryItem
     public string? Status { get; }
 
     public string? WhyNotUndo { get; }
+
+    /// <summary>A source folder to look at (couldn't be deleted, or came back): the status chip is a warning.</summary>
+    public bool HasFolderAlert { get; }
 
     public bool CanUndo => WhyNotUndo is null;
 

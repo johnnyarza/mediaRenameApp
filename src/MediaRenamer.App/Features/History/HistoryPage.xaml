@@ -49,8 +49,47 @@
                 <ColumnDefinition Width="2*" MinWidth="220" MaxWidth="340" />
                 <ColumnDefinition Width="3*" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-            <ui:ListView Margin="0,0,16,0"
+            <!-- Batches with a source folder to look at: Show goes to the next one -->
+            <Border Grid.ColumnSpan="2"
+                    Margin="0,0,0,12"
+                    Padding="14,8"
+                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                    BorderBrush="{DynamicResource SystemFillColorCautionBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Visibility="{Binding ViewModel.Alerts.HasAlerts, Converter={StaticResource BoolToVisibility}}">
+                <Grid AutomationProperties.LiveSetting="Polite">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Margin="0,0,10,0"
+                                   VerticalAlignment="Center"
+                                   FontSize="18"
+                                   Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Symbol="Warning24" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <ui:TextBlock FontTypography="BodyStrong" Text="{Binding ViewModel.Alerts.Text}" TextWrapping="Wrap" />
+                        <ui:TextBlock FontTypography="Caption"
+                                      Text="It couldn't be deleted, or it came back after Jellyfin's scan. The warning goes when the folder does."
+                                      TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="2"
+                               Margin="12,0,0,0"
+                               Command="{Binding ViewModel.ShowNextAlertCommand}"
+                               Content="Show" />
+                </Grid>
+            </Border>
+
+            <ui:ListView x:Name="BatchList"
+                         Grid.Row="1"
+                         Margin="0,0,16,0"
                          AutomationProperties.Name="Batches"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ItemsSource="{Binding ViewModel.Items}"
@@ -73,21 +112,43 @@
                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                               Text="{Binding When}" />
                             </StackPanel>
+                            <!-- A source folder to look at makes the chip a warning. -->
                             <Border Grid.Column="1"
                                     Margin="8,2,0,0"
                                     Padding="8,1"
                                     VerticalAlignment="Top"
-                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
                                     CornerRadius="10"
                                     Visibility="{Binding Status, Converter={StaticResource EmptyToCollapsed}}">
-                                <ui:TextBlock FontTypography="Caption" Text="{Binding Status}" />
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasFolderAlert}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <ui:TextBlock FontTypography="Caption" Text="{Binding Status}">
+                                    <ui:TextBlock.Style>
+                                        <Style TargetType="ui:TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasFolderAlert}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:TextBlock.Style>
+                                </ui:TextBlock>
                             </Border>
                         </Grid>
                     </DataTemplate>
                 </ui:ListView.ItemTemplate>
             </ui:ListView>
 
-            <Grid Grid.Column="1"
+            <Grid Grid.Row="1"
+                  Grid.Column="1"
                   DataContext="{Binding ViewModel.Selected}"
                   Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
                 <Grid.RowDefinitions>

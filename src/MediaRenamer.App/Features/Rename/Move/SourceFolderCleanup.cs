@@ -36,6 +36,12 @@ public sealed class SourceFolderCleanup(
     /// <summary>A batch's folders were removed again by the second look; on the UI thread.</summary>
     public event Action<RenameJournal>? Rechecked;
 
+    /// <summary>The second look found removed folders back that it couldn't remove again (listed); on the UI thread.</summary>
+    public event Action<RenameJournal, IReadOnlyList<LeftFolder>>? CameBack;
+
+    /// <summary>A clean-up changed the folders left of a batch (after a move, Try again, the second look).</summary>
+    public event Action? Changed;
+
     /// <summary>Cleans the folders the moved files came from, then looks again later (see the class).</summary>
     /// <param name="libraryRoots">The library folders of the move: never removed.</param>
     public async Task RunAsync(RenameJournal journal, IEnumerable<string> libraryRoots)
@@ -72,8 +78,8 @@ public sealed class SourceFolderCleanup(
             LibraryItems.RootsFrom(settings.Current.Library).Values.OfType<string>().Where(r => r.Length > 0).ToList(),
             onUiThread: false);
 
-    private Task<FolderCleanup> RunAsync(
-        RenameJournal journal, IReadOnlyList<string> folders, IReadOnlyList<string> roots, bool onUiThread, bool recordLeft = true)
+    private async Task<FolderCleanup> RunAsync(
+        RenameJournal journal, IReadOnlyList<string> folders, IReadOnlyList<string> roots, bool onUiThread, bool recordLeft = true, bool cameBack = false)
     {
         // The watched download folders stay too, even when the last download in one was moved out.
         var protectedFolders = roots.Concat(EmptyFolderCleaner.UserFolders()).Concat(settings.Current.Watch.Folders).ToList();
@@ -95,7 +101,7 @@ public sealed class SourceFolderCleanup(
         }
 
         // Leftover .nfo and pictures are set aside in the batch's backup, so History can put them back.
-        return Task.Run(() =>
+        var result = await Task.Run(() =>
         {
             var cleanup = EmptyFolderCleaner.DeleteEmpty(
                 folders,
@@ -111,11 +117,17 @@ public sealed class SourceFolderCleanup(
                 videos);
             if (recordLeft)
             {
-                OnUi(() => engine.RecordFoldersLeft(journal, folders, cleanup));
+                OnUi(() => engine.RecordFoldersLeft(journal, folders, cleanup, cameBack));
             }
 
             return cleanup;
         });
+        if (recordLeft)
+        {
+            Changed?.Invoke();
+        }
+
+        return result;
     }
 
     private async Task LookAgainLaterAsync(RenameJournal journal, IReadOnlyList<string> removed, IReadOnlyList<string> roots, DateTimeOffset movedAt)
@@ -181,10 +193,17 @@ public sealed class SourceFolderCleanup(
             return; // Nothing came back; or Undo put the files back on purpose.
         }
 
-        var cleanup = await RunAsync(journal, back, roots, onUiThread: true);
+        var cleanup = await RunAsync(journal, back, roots, onUiThread: true, cameBack: true);
         if (cleanup.Deleted.Count > 0 || cleanup.Left.Count > 0)
         {
-            Application.Current?.Dispatcher.Invoke(() => Rechecked?.Invoke(journal));
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                Rechecked?.Invoke(journal);
+                if (cleanup.Left.Count > 0)
+                {
+                    CameBack?.Invoke(journal, cleanup.Left);
+                }
+            });
         }
     }
 

@@ -56,11 +56,20 @@
                                       Visibility="{Binding HasUnseen, Converter={StaticResource BoolToVisibility}}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="History"
+                <!-- How many batches have a source folder to look at (couldn't be deleted, came back). DataContext: FolderAlerts. -->
+                <ui:NavigationViewItem x:Name="HistoryNavItem"
+                                       Content="History"
                                        TargetPageType="{x:Type history:HistoryPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:SymbolIcon Symbol="History24" />
                     </ui:NavigationViewItem.Icon>
+                    <ui:NavigationViewItem.InfoBadge>
+                        <ui:InfoBadge AutomationProperties.Name="{Binding Text}"
+                                      Severity="Caution"
+                                      ToolTip="{Binding Text}"
+                                      Value="{Binding Count}"
+                                      Visibility="{Binding HasAlerts, Converter={StaticResource BoolToVisibility}}" />
+                    </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Tracker"
                                        TargetPageType="{x:Type tracking:TrackingPage}">

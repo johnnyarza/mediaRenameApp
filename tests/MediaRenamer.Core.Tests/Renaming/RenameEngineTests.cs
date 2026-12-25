@@ -171,6 +171,42 @@ public sealed class RenameEngineTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_that_came_back_is_a_warning_until_it_is_gone()
+    {
+        var source = Create("show.s01e01.mkv");
+        var journal = _engine.Start([new RenameJob(new PlannedRename(source, Tv("Show - S01E01.mkv")))], JournalAction.Move);
+        var back = Path.Combine(_temp.Path, "Torrents", "Show.S01");
+        Directory.CreateDirectory(back);
+        var kept = new LeftFolder(back, LeftFolderReason.StillHasFiles, 1, ["poster.svg"]);
+
+        _engine.RecordFoldersLeft(journal, [back], new FolderCleanup([], [kept]), cameBack: true);
+        Assert.True(Assert.Single(journal.FoldersLeft).IsProblem);
+
+        // Try again keeps it again: still marked.
+        _engine.RecordFoldersLeft(journal, [back], new FolderCleanup([], [kept]));
+        Assert.True(Assert.Single(journal.FoldersLeft).CameBack);
+        Assert.False(_engine.ForgetFoldersGone(journal));
+
+        // Deleted in Explorer: the line goes.
+        Directory.Delete(back);
+        Assert.True(_engine.ForgetFoldersGone(journal));
+        Assert.Empty(Assert.Single(_store.LoadAll()).FoldersLeft);
+    }
+
+    [Fact]
+    public void A_folder_left_on_a_share_that_cannot_be_reached_is_not_forgotten()
+    {
+        var source = Create("show.s01e01.mkv");
+        var journal = _engine.Start([new RenameJob(new PlannedRename(source, Tv("Show - S01E01.mkv")))], JournalAction.Move);
+        var offline = Path.Combine(_temp.Path, "Offline", "Torrents", "Show.S01");
+
+        _engine.RecordFoldersLeft(journal, [offline], new FolderCleanup([], [new LeftFolder(offline, LeftFolderReason.Unreachable)]));
+
+        Assert.False(_engine.ForgetFoldersGone(journal));
+        Assert.Single(journal.FoldersLeft);
+    }
+
+    [Fact]
     public void A_move_keeps_the_folders_it_created_parents_first()
     {
         var source = Create("show.s01e01.mkv");
