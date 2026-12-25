@@ -51,6 +51,9 @@ public static class EmptyFolderCleaner
         var comparer = StringComparer.OrdinalIgnoreCase;
         var roots = libraryRoots.Where(r => r.Length > 0).Select(Normalize).ToList();
         var keep = new HashSet<string>(protectedFolders.Where(p => p.Length > 0).Select(Normalize).Concat(roots), comparer);
+
+        // The same folders by their id, for a path that names one differently (\\nas\… against \\192.168.1.50\…).
+        var keepIds = keep.SelectMany(FolderIdentity.SelfAndParents).ToHashSet();
         var sources = new HashSet<string>(comparer);
         var queued = new HashSet<string>(comparer);
         var queue = new PriorityQueue<string, int>(); // Deepest first, so a parent is checked after its sub-folders.
@@ -72,7 +75,8 @@ public static class EmptyFolderCleaner
         var left = new List<LeftFolder>();
         while (queue.TryDequeue(out var folder, out _))
         {
-            if (keep.Contains(folder) || IsDriveRoot(folder) || keep.Any(p => IsInside(p, folder)))
+            if (keep.Contains(folder) || IsDriveRoot(folder) || keep.Any(p => IsInside(p, folder))
+                || (keepIds.Count > 0 && FolderIdentity.IdOf(folder) is { } id && keepIds.Contains(id)))
             {
                 continue;
             }

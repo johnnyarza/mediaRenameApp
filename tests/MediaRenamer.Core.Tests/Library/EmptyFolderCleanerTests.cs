@@ -32,6 +32,21 @@ public class EmptyFolderCleanerTests
         Assert.True(Directory.Exists(folder));
     }
 
+    [WindowsFact]
+    public void Never_deletes_a_protected_folder_named_another_way()
+    {
+        using var temp = new TempDirectory();
+        var watch = Path.Combine(temp.Path, "Torrents");
+        Directory.CreateDirectory(watch);
+        var otherName = Path.Combine(temp.Path, "Watch");
+        using var junction = Junction.Create(otherName, watch); // Like \\nas\Downloads and \\192.168.1.50\Downloads: one folder, two names.
+
+        var cleanup = EmptyFolderCleaner.DeleteEmpty([watch], [otherName]);
+
+        Assert.Empty(cleanup.Deleted);
+        Assert.True(Directory.Exists(watch));
+    }
+
     [Fact]
     public void Never_deletes_a_protected_folder_or_one_holding_it()
     {

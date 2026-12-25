@@ -1,4 +1,5 @@
 using System.IO;
+using MediaRenamer.Core.Files;
 using MediaRenamer.Core.Library;
 
 namespace MediaRenamer.App.Features.Rename.Move;
@@ -9,13 +10,14 @@ namespace MediaRenamer.App.Features.Rename.Move;
 /// </summary>
 public static class WatchedSources
 {
-    /// <summary>True when any of the files sits in one of the watch folders, or in a folder below one.</summary>
+    /// <summary>
+    /// True when any of the files sits in one of the watch folders, or in a folder below one, however the path names it:
+    /// a file dropped from <c>\\192.168.1.50\…\Torrents</c> is in the watch folder <c>\\nas\…\Torrents</c>.
+    /// </summary>
     public static bool AnyIn(IEnumerable<LibraryItem> items, IReadOnlyList<string> watchFolders) =>
-        watchFolders.Count > 0 && items.Any(i => watchFolders.Any(w => IsInside(i.VideoPath, w)));
-
-    private static bool IsInside(string path, string folder)
-    {
-        var root = Path.TrimEndingDirectorySeparator(folder.Trim());
-        return root.Length > 0 && path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-    }
+        watchFolders.Count > 0 && items
+            .Select(i => Path.GetDirectoryName(i.VideoPath))
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Any(folder => watchFolders.Any(w => FolderIdentity.IsSameOrInside(folder, w)));
 }
