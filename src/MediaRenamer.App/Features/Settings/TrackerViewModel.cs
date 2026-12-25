@@ -221,9 +221,10 @@ public sealed partial class TrackerViewModel : ObservableObject
         var lastSync = status.LastError is { } error ? $" Last sync failed: {error}"
             : status.LastSync is { } at ? $" Last sync at {at.ToLocalTime():t}."
             : string.Empty;
+        var version = JellyfinSupport.Describe(status.Version) is { } fit ? $" {fit}" : string.Empty;
         JellyfinSummary = status.Connected
-            ? $"Connected as {status.UserName}{(status.IsAdmin ? " (administrator)" : string.Empty)}.{lastSync}"
-            : "Not connected.";
+            ? $"Connected as {status.UserName}{(status.IsAdmin ? " (administrator)" : string.Empty)}.{version}{lastSync}"
+            : $"Not connected. The tracker works with {JellyfinSupport.Range}.";
     }
 
     [RelayCommand]

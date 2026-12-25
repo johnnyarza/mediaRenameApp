@@ -43,6 +43,17 @@
         {
             <dl class="facts">
                 <dt>Server</dt><dd>@address</dd>
+                <dt>Version</dt>
+                <dd>
+                    @if (JellyfinSupport.Describe(JellyfinState.Version) is { } version)
+                    {
+                        <span class="@(JellyfinSupport.IsTooOld(JellyfinState.Version) ? "tone-text-warning" : null)">@version</span>
+                    }
+                    else
+                    {
+                        <span class="muted">Not read yet. Works with @JellyfinSupport.Range.</span>
+                    }
+                </dd>
                 <dt>User</dt><dd>@user</dd>
                 <dt>Status</dt>
                 <dd>

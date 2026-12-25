@@ -15,6 +15,9 @@ internal sealed partial class FakeJellyfin : HttpMessageHandler
 
     public bool IsDown { get; set; }
 
+    /// <summary>What System/Info/Public reports.</summary>
+    public string Version { get; set; } = "12.4.0";
+
     public int LibraryRefreshes { get; private set; }
 
     /// <summary>User name → id and password. "viewer" is the one the tracker connects as.</summary>
@@ -43,6 +46,11 @@ internal sealed partial class FakeJellyfin : HttpMessageHandler
 
         var path = request.RequestUri!.AbsolutePath.Trim('/');
         var query = request.RequestUri.Query;
+        if (path == "System/Info/Public")
+        {
+            return Json(new { Version, ProductName = "Jellyfin Server" });
+        }
+
         if (path == "Users/AuthenticateByName")
         {
             var body = await request.Content!.ReadFromJsonAsync<SignInBody>(cancellationToken);

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using MediaRenamer.Core.Tracking;
@@ -27,6 +28,24 @@ public sealed partial class WebPagesTests : IDisposable
             .UseSetting("Tracker:DatabasePath", Path.Combine(_folder, "tracker.db"))
             .UseSetting("Tracker:TvFolder", tv)
             .ConfigureTestServices(services => services.AddSingleton(new JellyfinClient(new HttpClient(_jellyfin, disposeHandler: false)))));
+    }
+
+    [Fact]
+    public async Task Connecting_says_jellyfin_s_version_and_refuses_one_too_old()
+    {
+        var api = _factory.CreateClient();
+        api.DefaultRequestHeaders.Add(AccessKeyFilter.HeaderName, Key);
+        var request = new JellyfinConnectRequest(FakeJellyfin.Address.ToString(), "viewer", "pw");
+
+        _jellyfin.Version = "10.8.13";
+        var old = await api.PostAsJsonAsync("/api/jellyfin", request);
+        Assert.Equal(HttpStatusCode.BadRequest, old.StatusCode);
+        Assert.Contains("needs Jellyfin 10.9 or newer", await old.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        _jellyfin.Version = "12.4.0";
+        var connected = await api.PostAsJsonAsync("/api/jellyfin", request);
+        connected.EnsureSuccessStatusCode();
+        Assert.Equal("12.4.0", (await connected.Content.ReadFromJsonAsync<JellyfinStatusResponse>())!.Version);
     }
 
     [Fact]

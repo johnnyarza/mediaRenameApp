@@ -19,6 +19,7 @@ public sealed class WatchSync(TrackerDbContext db, JellyfinConnection connection
 
         try
         {
+            state.SawVersion(await client.GetVersionAsync(session.Address, cancellationToken)); // Jellyfin may have been updated.
             var written = await WritePendingAsync(session, cancellationToken);
             var (read, restored) = await ReadAsync(session, cancellationToken);
             state.Synced(time.GetUtcNow(), null);

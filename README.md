@@ -12,6 +12,11 @@ Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotn
 Windows SmartScreen may warn the first time: **More info → Run anyway**. Settings and history live in
 `%AppData%\MediaRenamer`, so a newer exe put over the old one keeps them. Settings → About shows the version.
 
+**Jellyfin:** the app itself only names files and folders the way Jellyfin reads them (`[tmdbid-…]` folder tags), so
+it doesn't depend on Jellyfin's version. The optional tracker server talks to Jellyfin and needs **Jellyfin 10.9 or
+newer** (tested up to 12.4); it refuses to connect to an older one, and Settings → Tracker server shows the version it
+found. The range is kept in `src/MediaRenamer.Core/Tracking/JellyfinSupport.cs`.
+
 ## Requirements to build
 
 - Windows 10 or 11

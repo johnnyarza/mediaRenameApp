@@ -457,6 +457,11 @@
                                Command="{Binding ViewModel.OpenLogFolderCommand}"
                                Content="Open logs" />
                 </Grid>
+                <!-- What it needs around it: the tracker's Jellyfin range comes from JellyfinSupport. -->
+                <StackPanel Margin="0,0,0,12">
+                    <ui:TextBlock Text="Works with" />
+                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding ViewModel.WorksWith}" TextWrapping="Wrap" />
+                </StackPanel>
                 <ui:TextBlock Style="{StaticResource Caption}"
                               Text="This product uses the TMDB API but is not endorsed or certified by TMDB." />
             </StackPanel>

@@ -204,6 +204,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // About
 
+    /// <summary>What the app needs around it, for Settings → About: Windows, .NET, and the Jellyfin the tracker accepts.</summary>
+    public string WorksWith { get; } =
+        $"Windows 10 or 11 with the .NET 10 Desktop Runtime. Names files for Jellyfin; the optional tracker needs {Core.Tracking.JellyfinSupport.Range}.";
+
     public string AppVersion { get; } =
         Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? "unknown";

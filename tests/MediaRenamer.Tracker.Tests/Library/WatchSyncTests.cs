@@ -30,6 +30,19 @@ public sealed class WatchSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_sync_reads_jellyfin_s_version_again()
+    {
+        await _bed.ConnectJellyfinAsync();
+        await _bed.UpdateAsync();
+        Assert.Equal("12.4.0", _bed.JellyfinState.Version);
+
+        _bed.Jellyfin.Version = "12.5.0"; // Jellyfin updated while the tracker runs.
+        await _bed.UpdateAsync();
+
+        Assert.Equal("12.5.0", _bed.JellyfinState.Version);
+    }
+
+    [Fact]
     public async Task Ticking_in_the_app_writes_to_jellyfin()
     {
         await _bed.ConnectJellyfinAsync();

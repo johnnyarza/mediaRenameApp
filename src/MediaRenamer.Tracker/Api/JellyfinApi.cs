@@ -36,11 +36,17 @@ public static class JellyfinApi
         });
     }
 
-    private static async Task<JellyfinStatusResponse> GetStatusAsync(JellyfinConnection connection, JellyfinState state, CancellationToken ct)
+    private static async Task<JellyfinStatusResponse> GetStatusAsync(
+        JellyfinConnection connection, JellyfinState state, JellyfinClient client, CancellationToken ct)
     {
         var (address, userName, isAdmin) = await connection.GetInfoAsync(ct);
         var connected = await connection.GetSessionAsync(ct) is not null;
-        return new JellyfinStatusResponse(connected, address, userName, isAdmin, state.LastSync, state.LastError);
+        if (connected && state.Version is null && TrackerClient.ParseAddress(address) is { } uri)
+        {
+            state.SawVersion(await client.GetVersionAsync(uri, ct)); // Not read since the tracker started.
+        }
+
+        return new JellyfinStatusResponse(connected, address, userName, isAdmin, state.LastSync, state.LastError, state.Version);
     }
 
     private static async Task<IResult> ConnectAsync(
@@ -56,6 +62,14 @@ public static class JellyfinApi
             return Results.Problem("Enter Jellyfin's address, for example http://192.168.1.50:8096.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        // Too old a Jellyfin lacks endpoints the sync needs: say so now rather than fail at every sync.
+        var version = await client.GetVersionAsync(address, ct);
+        if (version is not null && JellyfinSupport.IsTooOld(version))
+        {
+            return Results.Problem(JellyfinSupport.TooOldMessage(version), statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        state.SawVersion(version);
         try
         {
             var (session, userName, isAdmin) = await client.SignInAsync(address, request.UserName.Trim(), request.Password, ct);
@@ -67,7 +81,7 @@ public static class JellyfinApi
         }
 
         worker.RequestScan();
-        return Results.Ok(await GetStatusAsync(connection, state, ct));
+        return Results.Ok(await GetStatusAsync(connection, state, client, ct));
     }
 
     private static async Task<IResult> SetWatchedAsync(WatchSync sync, IWatchable item, WatchedRequest request, CancellationToken ct)

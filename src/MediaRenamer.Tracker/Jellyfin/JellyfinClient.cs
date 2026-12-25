@@ -58,6 +58,20 @@ public sealed class JellyfinClient(HttpClient http, TimeSpan? pollInterval = nul
         return await ReadAsync<AuthResult>(response, cancellationToken);
     }
 
+    /// <summary>Jellyfin's version ("12.4.0") from its public info, which needs no sign-in; null when it can't be read.</summary>
+    public async Task<string?> GetVersionAsync(Uri address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, new Uri(address, "System/Info/Public")), address, cancellationToken);
+            return response.IsSuccessStatusCode ? (await ReadAsync<PublicInfo>(response, cancellationToken)).Version : null;
+        }
+        catch (JellyfinException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>All items of one type ("Series", "Episode", "Movie") with their TMDB ids and the user's state.</summary>
     public async Task<IReadOnlyList<JellyfinItem>> GetItemsAsync(JellyfinSession session, string type, CancellationToken cancellationToken)
     {
@@ -196,6 +210,8 @@ public sealed class JellyfinClient(HttpClient http, TimeSpan? pollInterval = nul
     }
 
     private sealed record AuthResult(AuthUser User, string AccessToken);
+
+    private sealed record PublicInfo(string? Version);
 
     private sealed record AuthUser(string Id, string Name, AuthPolicy? Policy);
 
