@@ -74,9 +74,11 @@ public sealed partial class RenameViewModel : ObservableObject
         RenameLists lists,
         IMusicTagReader tags,
         RenameListKind kind,
+        WatchFolderCheck watchCheck,
         ILogger<RenameViewModel> log)
     {
         Kind = kind;
+        WatchCheck = watchCheck;
         _log = log;
         _tags = tags;
         _lists = lists;
@@ -160,6 +162,9 @@ public sealed partial class RenameViewModel : ObservableObject
 
     /// <summary>The Rename page: files are added by dropping or choosing them.</summary>
     public bool IsManualList => Kind == RenameListKind.Manual;
+
+    /// <summary>"Check now", shown on the Watch folder page only.</summary>
+    public WatchFolderCheck WatchCheck { get; }
 
     public string PageTitle => IsManualList ? "Rename" : "Watch folder";
 

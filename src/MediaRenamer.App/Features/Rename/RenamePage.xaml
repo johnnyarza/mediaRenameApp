@@ -784,6 +784,12 @@
                            Content="Add folder"
                            Icon="{ui:SymbolIcon FolderAdd24}"
                            ToolTip="Add a folder (Ctrl+Shift+O)" />
+                <ui:Button Margin="0,0,8,0"
+                           Visibility="{Binding ViewModel.IsManualList, Converter={StaticResource InverseBoolToVisibility}}"
+                           Command="{Binding ViewModel.WatchCheck.CheckCommand}"
+                           Content="Check now"
+                           Icon="{ui:SymbolIcon ArrowSync24}"
+                           ToolTip="Look at the watched folders now instead of at the next minute" />
                 <ui:Button Command="{Binding ViewModel.ClearListCommand}"
                            Content="Clear list"
                            Icon="{ui:SymbolIcon Delete24}" />
@@ -902,11 +908,28 @@
                               Text="{Binding ViewModel.WatchEmptyText}"
                               TextAlignment="Center"
                               TextWrapping="Wrap" />
-                <ui:Button Margin="0,20,0,0"
-                           HorizontalAlignment="Center"
-                           Click="WatchSettings_Click"
-                           Content="Watch folder settings"
-                           Icon="{ui:SymbolIcon Settings24}" />
+                <WrapPanel Margin="0,20,0,0" HorizontalAlignment="Center">
+                    <ui:Button Margin="4"
+                               Appearance="Primary"
+                               Command="{Binding ViewModel.WatchCheck.CheckCommand}"
+                               Icon="{ui:SymbolIcon ArrowSync24}"
+                               ToolTip="Look at the watched folders now instead of at the next minute">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                <Setter Property="Content" Value="Check now" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ViewModel.WatchCheck.IsChecking}" Value="True">
+                                        <Setter Property="Content" Value="Checking…" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
+                    </ui:Button>
+                    <ui:Button Margin="4"
+                               Click="WatchSettings_Click"
+                               Content="Watch folder settings"
+                               Icon="{ui:SymbolIcon Settings24}" />
+                </WrapPanel>
             </StackPanel>
         </Grid>
 

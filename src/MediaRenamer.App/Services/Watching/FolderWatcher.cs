@@ -9,7 +9,7 @@ namespace MediaRenamer.App.Services.Watching;
 /// <summary>
 /// Settings → Watch folder, while the app runs (also from the tray): looks at the watched folders every minute, and
 /// soon after Windows says something changed there (unreliable for network folders, hence the regular look). Finished
-/// downloads are handed to the Rename screen.
+/// downloads are handed to the Rename screen. "Check now" (<see cref="CheckNowAsync"/>) looks at once, quickly.
 /// </summary>
 public sealed class FolderWatcher(SettingsService settings, WatchLedger ledger, ILogger<FolderWatcher> logger) : IDisposable
 {
@@ -22,6 +22,7 @@ public sealed class FolderWatcher(SettingsService settings, WatchLedger ledger, 
     private readonly List<FileSystemWatcher> _watchers = [];
     private IReadOnlyList<string> _watched = [];
     private TaskCompletionSource _wake = NewWake();
+    private TaskCompletionSource<WatchRound>? _checkNow;
 
     /// <param name="handOver">
     /// Called on the UI thread with finished files; returns false when they can't be taken now (they come back next time).
@@ -31,6 +32,18 @@ public sealed class FolderWatcher(SettingsService settings, WatchLedger ledger, 
         var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("Start the watcher on the UI thread.");
         settings.Changed += (_, _) => _wake.TrySetResult();
         _ = Task.Run(() => RunAsync(ui, handOver));
+    }
+
+    /// <summary>
+    /// "Check now": looks at the watched folders at once, then again after <see cref="DownloadWatch.QuickSettleTime"/>,
+    /// and hands over the files that stayed the same. Returns what it found (the finished files go to the list as usual).
+    /// </summary>
+    public Task<WatchRound> CheckNowAsync()
+    {
+        var request = new TaskCompletionSource<WatchRound>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = Interlocked.CompareExchange(ref _checkNow, request, null) ?? request; // A check already asked for is shared.
+        _wake.TrySetResult();
+        return pending.Task;
     }
 
     private async Task RunAsync(SynchronizationContext ui, Func<IReadOnlyList<string>, Task<bool>> handOver)
@@ -45,11 +58,20 @@ public sealed class FolderWatcher(SettingsService settings, WatchLedger ledger, 
                 var current = settings.Current.Watch;
                 var folders = current.Enabled ? current.Folders : [];
                 Follow(folders);
+                var check = Interlocked.Exchange(ref _checkNow, null);
 
                 var round = WatchRound.Nothing;
                 try
                 {
-                    round = folders.Count == 0 ? WatchRound.Nothing : watch.Look(folders);
+                    round = folders.Count == 0 ? WatchRound.Nothing : watch.Look(folders, quick: check is not null);
+                    if (check is not null && round.Settling)
+                    {
+                        // Look again in a moment: what stayed the same is finished.
+                        await Task.Delay(DownloadWatch.QuickSettleTime, _stop.Token);
+                        var again = watch.Look(folders, quick: true);
+                        round = again with { Finished = [.. round.Finished, .. again.Finished] };
+                    }
+
                     if (round.Finished.Count > 0 || round.Settling)
                     {
                         logger.LogInformation("Watch folder: {Finished} finished, settling: {Settling}", round.Finished.Count, round.Settling);
@@ -59,16 +81,19 @@ public sealed class FolderWatcher(SettingsService settings, WatchLedger ledger, 
                     {
                         ledger.Record(round.Finished, TimeProvider.System.GetUtcNow());
                     }
+
+                    check?.TrySetResult(round);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logger.LogWarning(ex, "A look at the watch folder failed; trying again later");
+                    check?.TrySetException(ex);
                 }
 
                 var delay = folders.Count == 0 ? Timeout.InfiniteTimeSpan : round.Settling ? WhileSettling : Every;
                 await Task.WhenAny(wake.Task, Task.Delay(delay, _stop.Token));
                 _stop.Token.ThrowIfCancellationRequested();
-                if (wake.Task.IsCompleted)
+                if (wake.Task.IsCompleted && Volatile.Read(ref _checkNow) is null)
                 {
                     await Task.Delay(AfterChange, _stop.Token); // A download finishing touches its file several times.
                 }

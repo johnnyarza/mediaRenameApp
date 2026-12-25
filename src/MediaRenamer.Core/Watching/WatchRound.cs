@@ -5,5 +5,11 @@ namespace MediaRenamer.Core.Watching;
 /// <param name="Settling">Whether some new files are still changing, or not yet seen long enough: look again soon.</param>
 public sealed record WatchRound(IReadOnlyList<WatchedFile> Finished, bool Settling)
 {
+    /// <summary>Files the torrent client still marks unfinished (".!qB"): downloads still running.</summary>
+    public int Downloading { get; init; }
+
+    /// <summary>A watched folder couldn't be read (the server is off, the folder is gone).</summary>
+    public bool Unreadable { get; init; }
+
     public static WatchRound Nothing { get; } = new([], false);
 }

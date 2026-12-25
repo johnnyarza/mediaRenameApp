@@ -12,6 +12,12 @@ public sealed class DownloadWatch(WatchLedger ledger, Func<string, IReadOnlyList
 {
     public static readonly TimeSpan SettleTime = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// For "Check now": the user asked, so a file that stayed the same between two looks this far apart is finished
+    /// (a download still running writes its file every second or so).
+    /// </summary>
+    public static readonly TimeSpan QuickSettleTime = TimeSpan.FromSeconds(5);
+
     // New files by path: how they looked when first seen that way, and since when.
     private readonly Dictionary<string, (WatchedFile File, DateTimeOffset Since)> _settling = new(StringComparer.OrdinalIgnoreCase);
 
@@ -19,12 +25,15 @@ public sealed class DownloadWatch(WatchLedger ledger, Func<string, IReadOnlyList
     /// One look. A folder seen for the first time is only noted: its files from before are left alone. Files found
     /// finished must be recorded with <see cref="WatchLedger.Record"/> once handed over, or they come back next time.
     /// </summary>
-    public WatchRound Look(IEnumerable<string> folders)
+    /// <param name="quick">"Check now": files count as finished after <see cref="QuickSettleTime"/> instead.</param>
+    public WatchRound Look(IEnumerable<string> folders, bool quick = false)
     {
+        var settleTime = quick ? QuickSettleTime : SettleTime;
         var now = time.GetUtcNow();
         var present = new Dictionary<string, WatchedFile>(StringComparer.OrdinalIgnoreCase);
         var downloading = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // Album folders with a track still coming.
         var unread = false;
+        var unfinished = 0;
         foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             IReadOnlyList<WatchedFile> files;
@@ -48,6 +57,7 @@ public sealed class DownloadWatch(WatchLedger ledger, Func<string, IReadOnlyList
             {
                 if (file.IsUnfinished)
                 {
+                    unfinished++;
                     downloading.Add(AlbumGrouping.AlbumFolder(file.Path));
                 }
                 else
@@ -68,7 +78,7 @@ public sealed class DownloadWatch(WatchLedger ledger, Func<string, IReadOnlyList
         {
             if (_settling.TryGetValue(file.Path, out var seen) && seen.File == file)
             {
-                if (now - seen.Since >= SettleTime)
+                if (now - seen.Since >= settleTime)
                 {
                     finished.Add(file);
                     continue;
@@ -96,6 +106,6 @@ public sealed class DownloadWatch(WatchLedger ledger, Func<string, IReadOnlyList
             _settling.Remove(gone);
         }
 
-        return new WatchRound(finished, settling);
+        return new WatchRound(finished, settling) { Downloading = unfinished, Unreadable = unread };
     }
 }

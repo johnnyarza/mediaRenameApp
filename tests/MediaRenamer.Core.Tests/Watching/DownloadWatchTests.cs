@@ -59,6 +59,33 @@ public sealed class DownloadWatchTests : IDisposable
     }
 
     [Fact]
+    public void Check_now_finds_a_file_that_stays_the_same_for_a_few_seconds()
+    {
+        Watch.Look([Folder]);
+        Add("Show.S01E04.mkv", 100, TimeSpan.FromSeconds(30));
+
+        Assert.True(Watch.Look([Folder], quick: true).Settling);
+        _clock.Advance(DownloadWatch.QuickSettleTime);
+
+        Assert.Equal("Show.S01E04.mkv", Path.GetFileName(Assert.Single(Watch.Look([Folder], quick: true).Finished).Path));
+    }
+
+    [Fact]
+    public void Check_now_leaves_a_file_still_being_written()
+    {
+        Watch.Look([Folder]);
+        Add("Show.S01E05.mkv", 100, TimeSpan.Zero);
+        Watch.Look([Folder], quick: true);
+
+        _clock.Advance(DownloadWatch.QuickSettleTime);
+        Add("Show.S01E05.mkv", 200, TimeSpan.Zero);
+        var round = Watch.Look([Folder], quick: true);
+
+        Assert.Empty(round.Finished);
+        Assert.True(round.Settling);
+    }
+
+    [Fact]
     public void A_file_that_keeps_changing_waits()
     {
         Watch.Look([Folder]);

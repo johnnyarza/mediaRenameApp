@@ -93,6 +93,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<TrayIcon>();
         services.AddSingleton<DesktopNotifier>();
         services.AddSingleton<FolderWatcher>();
+        services.AddSingleton<WatchFolderCheck>();
         services.AddSingleton(_ => new TrackerClient(new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
         return services;
     }
