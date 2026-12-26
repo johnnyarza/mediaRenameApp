@@ -30,4 +30,18 @@ public static class AppPaths
 
     /// <summary>One journal per rename batch, written before any file is touched (used to recover and to undo).</summary>
     public static string HistoryDirectory => Path.Combine(DataDirectory, "history");
+
+    /// <summary>
+    /// The tracker page's browser data (cookies, cache): %LocalAppData%\MediaRenamer.WebView2, or a WebView2 folder in
+    /// a custom data folder. Never %LocalAppData%\MediaRenamer: the installer puts the app there and takes that folder
+    /// for an existing install, and uninstalling deletes it.
+    /// </summary>
+    public static string BrowserDirectory { get; } =
+        Environment.GetEnvironmentVariable(DataDirectoryVariable) is { Length: > 0 }
+            ? Path.Combine(DataDirectory, "WebView2")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediaRenamer.WebView2");
+
+    /// <summary>Where the browser data was kept up to 1.0.0-beta.2, inside what became the install folder.</summary>
+    public static string OldBrowserDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediaRenamer", "WebView2");
 }

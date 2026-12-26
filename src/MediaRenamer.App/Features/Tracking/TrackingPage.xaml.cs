@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 using Wpf.Ui.Abstractions.Controls;
 
@@ -13,11 +14,13 @@ public partial class TrackingPage : INavigableView<TrackingViewModel>
     /// <summary>Added to the browser's user agent: the tracker then shows its pages without its own side navigation.</summary>
     public const string UserAgentMark = "MediaRenamerApp";
 
+    private readonly ILogger<TrackingPage> _log;
     private bool _started;
 
-    public TrackingPage(TrackingViewModel viewModel)
+    public TrackingPage(TrackingViewModel viewModel, ILogger<TrackingPage> log)
     {
         ViewModel = viewModel;
+        _log = log;
         DataContext = this;
         InitializeComponent();
 
@@ -35,10 +38,6 @@ public partial class TrackingPage : INavigableView<TrackingViewModel>
 
     public TrackingViewModel ViewModel { get; }
 
-    /// <summary>Where the browser keeps its cookies (the tracker sign-in lasts 30 days), next to the app's settings.</summary>
-    private static string BrowserDataFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediaRenamer", "WebView2");
-
     private async Task StartAsync()
     {
         ShowState();
@@ -51,7 +50,7 @@ public partial class TrackingPage : INavigableView<TrackingViewModel>
         try
         {
             ViewModel.IsLoading = true;
-            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: BrowserDataFolder);
+            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: BrowserDataFolder.Prepare(_log));
             await Browser.EnsureCoreWebView2Async(environment);
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or IOException or UnauthorizedAccessException)
