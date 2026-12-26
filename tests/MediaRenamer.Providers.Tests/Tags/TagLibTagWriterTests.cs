@@ -25,7 +25,7 @@ public sealed class TagLibTagWriterTests : IDisposable
 
         Assert.Equal(
             new MusicTags("Radiohead", "Radiohead", "OK Computer", "Paranoid Android", 2, 1, 2, 1997, MusicBrainzReleaseId: "b1392450"),
-            new TagLibTagReader().Read(path));
+            new TagLibTagReader().Read(path) with { Length = null });
     }
 
     [Fact]

@@ -23,7 +23,8 @@ public sealed class TagLibTagReader : IMusicTagReader
                 Number(tag.Year),
                 IsCompilation(file),
                 Text(tag.MusicBrainzReleaseId),
-                tag.Pictures.Length > 0);
+                tag.Pictures.Length > 0,
+                file.Properties?.Duration is { TotalSeconds: > 0 } length ? length : null);
         }
         catch (Exception ex) when (IsUnreadable(ex))
         {

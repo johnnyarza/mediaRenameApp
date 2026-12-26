@@ -92,7 +92,7 @@ public class MusicBrainzClientTests
              "media":[
                {"position":2,"format":"CD","tracks":[{"position":1,"number":"1","title":"Kelly Watch the Stars","artist-credit":[{"name":"Air"}]}]},
                {"position":1,"format":"CD","tracks":[
-                 {"position":2,"number":"2","title":"Porcelain","artist-credit":[{"name":"Moby"}]},
+                 {"position":2,"number":"2","title":"Porcelain","length":241066,"artist-credit":[{"name":"Moby"}]},
                  {"position":1,"number":"1","title":" Digital Love ","artist-credit":[{"name":"Daft Punk"}]}]}
              ]}
             """);
@@ -103,6 +103,7 @@ public class MusicBrainzClientTests
         Assert.Equal(
             [(1, 2, "Porcelain", "Moby"), (1, 1, "Digital Love", "Daft Punk"), (2, 1, "Kelly Watch the Stars", "Air")],
             album.Tracks.Select(t => (t.Disc, t.Number, t.Title, t.Artist)));
+        Assert.Equal([TimeSpan.FromMilliseconds(241066), null, null], album.Tracks.Select(t => t.Length));
         Assert.Contains("inc=recordings+artist-credits", http.Requests[0].RequestUri!.Query, StringComparison.Ordinal);
     }
 

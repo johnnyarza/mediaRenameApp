@@ -121,8 +121,10 @@ public static partial class AlbumMatcher
 
     /// <summary>
     /// The track of each file, in order of <paramref name="files"/>: by the disc and track number in its tags; by its title
-    /// (tag or file name); by the number its file name starts with; and, when there are as many files left as tracks left,
-    /// by their place. A track goes to one file only.
+    /// (tag, else file name); by the number its file name starts with; and, when there are as many files left as tracks
+    /// left, by their place. A track goes to one file only: when the tags of several files claim the same track (a file
+    /// tagged wrongly elsewhere), it goes to the one whose file name says that title or, failing that, whose length is
+    /// closest, and the others are placed by the rest.
     /// </summary>
     public static IReadOnlyList<TrackMatch> AssignTracks(AlbumRelease release, IReadOnlyList<(string Path, MusicTags Tags)> files)
     {
@@ -139,6 +141,7 @@ public static partial class AlbumMatcher
         }
 
         // 1. Track numbers in the tags (sure when the title agrees, or there is none to compare).
+        var claims = new List<(int Index, ReleaseTrack Track)>();
         for (var i = 0; i < files.Count; i++)
         {
             var (path, tags) = files[i];
@@ -151,11 +154,29 @@ public static partial class AlbumMatcher
             var track = free.FirstOrDefault(t => t.Number == number && (!multiDisc || t.Disc == disc));
             if (track is not null && (tags.Title is null || SameTitle(tags.Title, track.Title)))
             {
-                Take(i, track, sure: true);
+                claims.Add((i, track));
             }
         }
 
-        // 2. Titles, from the tags or the file name.
+        var contested = new HashSet<int>(); // Claimed a track along with another file: their tags can't be trusted.
+        foreach (var claimed in claims.GroupBy(c => c.Track))
+        {
+            if (claimed.Count() == 1)
+            {
+                Take(claimed.First().Index, claimed.Key, sure: true);
+            }
+            else
+            {
+                contested.UnionWith(claimed.Select(c => c.Index));
+                if (Likeliest(claimed.Key, [.. claimed.Select(c => c.Index)], files) is { } winner)
+                {
+                    Take(winner, claimed.Key, sure: true);
+                }
+            }
+        }
+
+        // 2. Titles: the tag's, else (or when no free track has it) the file name's. A file whose tags named another track
+        //    of the album is placed by its file name only as a guess.
         for (var i = 0; i < files.Count; i++)
         {
             if (result[i] is not null)
@@ -163,11 +184,19 @@ public static partial class AlbumMatcher
                 continue;
             }
 
-            var title = files[i].Tags.Title ?? TitleOfFileName(files[i].Path);
-            var matches = free.Where(t => SameTitle(title, t.Title)).ToList();
-            if (matches.Count == 1)
+            var (path, tags) = files[i];
+            var byTag = tags.Title is { } tagTitle && !contested.Contains(i) ? free.Where(t => SameTitle(tagTitle, t.Title)).ToList() : [];
+            if (byTag.Count == 1)
             {
-                Take(i, matches[0], sure: true);
+                Take(i, byTag[0], sure: true);
+                continue;
+            }
+
+            var byName = free.Where(t => SameTitle(TitleOfFileName(path), t.Title)).ToList();
+            if (byName.Count == 1)
+            {
+                var tagsSaidOther = contested.Contains(i) || tags.Title is { } said && !SameTitle(said, byName[0].Title);
+                Take(i, byName[0], sure: !tagsSaidOther);
             }
         }
 
@@ -193,6 +222,32 @@ public static partial class AlbumMatcher
 
         return [.. result.Select(r => r ?? new TrackMatch(null, false))];
     }
+
+    /// <summary>
+    /// Of several files whose tags claim <paramref name="track"/>: the one whose file name says its title, else the one
+    /// whose length is closest to the track's (by more than a second); null when nothing tells them apart.
+    /// </summary>
+    private static int? Likeliest(ReleaseTrack track, IReadOnlyList<int> claimants, IReadOnlyList<(string Path, MusicTags Tags)> files)
+    {
+        var named = claimants.Where(i => SameTitle(TitleOfFileName(files[i].Path), track.Title)).ToList();
+        if (named.Count == 1)
+        {
+            return named[0];
+        }
+
+        if (track.Length is not { } length || claimants.Any(i => files[i].Tags.Length is null))
+        {
+            return null;
+        }
+
+        var byLength = claimants.OrderBy(i => (files[i].Tags.Length!.Value - length).Duration()).ToList();
+        var (best, next) = ((files[byLength[0]].Tags.Length!.Value - length).Duration(), (files[byLength[1]].Tags.Length!.Value - length).Duration());
+        return next - best > TimeSpan.FromSeconds(1) ? byLength[0] : null;
+    }
+
+    /// <summary>Whether the tags of two files give the same disc and track number.</summary>
+    public static bool TracksClaimedTwice(IReadOnlyList<MusicTags> tags) =>
+        tags.Where(t => t.Track is not null).GroupBy(t => (t.Disc ?? 1, t.Track)).Any(g => g.Count() > 1);
 
     /// <summary>The album from the source, as the names are made from.</summary>
     public static AlbumInfo AlbumOf(AlbumRelease release, string source) =>

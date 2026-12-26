@@ -35,7 +35,8 @@ public sealed class TagLibTagReaderTests : IDisposable
         var tags = reader.Read(path);
         var cover = reader.ReadCover(path);
 
-        Assert.Equal(new MusicTags("Radiohead", "Radiohead", "OK Computer", "Paranoid Android", 2, 1, 1, 1997, IsCompilation: true, HasCover: true), tags);
+        Assert.Equal(new MusicTags("Radiohead", "Radiohead", "OK Computer", "Paranoid Android", 2, 1, 1, 1997, IsCompilation: true, HasCover: true), tags with { Length = null });
+        Assert.True(tags.Length > TimeSpan.Zero); // From the audio: lets two files tagged as the same track be told apart.
         Assert.NotNull(cover);
         Assert.Equal(".jpg", cover.Extension);
         Assert.Equal(4, cover.Data.Length);
@@ -46,7 +47,7 @@ public sealed class TagLibTagReaderTests : IDisposable
     {
         var tags = new TagLibTagReader().Read(SilentMp3("bare.mp3"));
 
-        Assert.Equal(MusicTags.Empty, tags);
+        Assert.Equal(MusicTags.Empty, tags with { Length = null });
     }
 
     [Fact]

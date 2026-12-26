@@ -8,6 +8,7 @@ namespace MediaRenamer.Core.Music;
 /// <param name="IsCompilation">The compilation flag (iTunes "cpil", ID3 TCMP).</param>
 /// <param name="MusicBrainzReleaseId">The MusicBrainz release the file was tagged from (Picard), or null.</param>
 /// <param name="HasCover">The file holds a cover picture.</param>
+/// <param name="Length">How long the song plays (from the audio, not a tag); null when unknown.</param>
 public sealed record MusicTags(
     string? Artist,
     string? AlbumArtist,
@@ -19,7 +20,8 @@ public sealed record MusicTags(
     int? Year,
     bool IsCompilation = false,
     string? MusicBrainzReleaseId = null,
-    bool HasCover = false)
+    bool HasCover = false,
+    TimeSpan? Length = null)
 {
     /// <summary>A file whose tags couldn't be read, or that has none.</summary>
     public static MusicTags Empty { get; } = new(null, null, null, null, null, null, null, null);

@@ -158,7 +158,10 @@ public sealed class RenameMatcher
     {
         var files = group.Rows.Select(r => (r.Item.FullPath, Tags: r.Item.Music ?? MusicTags.Empty)).ToList();
         var (album, problem) = MusicPlanner.AlbumFromTags([.. files.Select(f => f.Tags)]);
-        if (album is not null && files.All(f => f.Tags is { Title: not null, Track: not null }))
+        // Tags that give every file a title and a track are enough, unless two files claim the same track: one of them is
+        // tagged wrongly, and the album's track list (with the songs' lengths) sorts them out.
+        if (album is not null && files.All(f => f.Tags is { Title: not null, Track: not null })
+            && !AlbumMatcher.TracksClaimedTwice([.. files.Select(f => f.Tags)]))
         {
             await UseTagsAsync(group, album, "Named from the files' tags", cancellationToken);
             return;

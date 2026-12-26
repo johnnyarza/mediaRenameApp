@@ -202,6 +202,72 @@ public class AlbumMatcherTests
         Assert.Null(matches[3].Track);
     }
 
+    private static readonly AlbumRelease WithLengths = new("r3", "Daybreak", "Some Band", 2017,
+    [
+        new ReleaseTrack(1, 1, "Morning", "Some Band", TimeSpan.Parse("00:03:47")),
+        new ReleaseTrack(1, 5, "Someone to Stay", "Some Band", TimeSpan.Parse("00:04:14")),
+        new ReleaseTrack(1, 11, "Daybreak", "Some Band", TimeSpan.Parse("00:04:02")),
+    ]);
+
+    private static (string Path, MusicTags Tags) Tagged(string path, int track, string title, string length) =>
+        (path, new MusicTags("Some Band", "Some Band", "Daybreak", title, track, 1, null, 2017, Length: TimeSpan.Parse(length)));
+
+    [Fact]
+    public void Two_files_tagged_as_the_same_track_are_told_apart_by_length_and_the_other_goes_by_its_file_name()
+    {
+        // The first file was tagged wrongly elsewhere: its name and length say it is the title track.
+        var matches = AlbumMatcher.AssignTracks(WithLengths,
+        [
+            Tagged("Some Band - Daybreak.mp3", 5, "Someone to Stay", "00:04:08"),
+            Tagged("Some Band - Someone To Stay.mp3", 5, "Someone To Stay", "00:04:14"),
+        ]);
+
+        Assert.Equal(["Daybreak", "Someone to Stay"], Titles(matches));
+        Assert.Equal([false, true], matches.Select(m => m.IsSure)); // The file name against its tags: a guess to check.
+    }
+
+    [Fact]
+    public void Of_two_files_tagged_as_the_same_track_the_one_whose_name_says_it_wins_whatever_the_length()
+    {
+        var matches = AlbumMatcher.AssignTracks(WithLengths,
+        [
+            File("a - Daybreak.mp3", track: 5, title: "Someone to Stay"),
+            File("b - Someone to Stay.mp3", track: 5, title: "Someone to Stay"),
+        ]);
+
+        Assert.Equal(["Daybreak", "Someone to Stay"], Titles(matches));
+    }
+
+    [Fact]
+    public void Two_files_tagged_as_the_same_track_with_nothing_to_tell_them_apart_get_no_sure_track()
+    {
+        var matches = AlbumMatcher.AssignTracks(WithLengths,
+        [
+            File("x.mp3", track: 5, title: "Someone to Stay"),
+            File("y.mp3", track: 5, title: "Someone to Stay"),
+        ]);
+
+        Assert.DoesNotContain(matches, m => m.IsSure);
+    }
+
+    [Fact]
+    public void A_tag_title_the_album_lacks_leaves_the_file_name_to_say_the_track()
+    {
+        var matches = AlbumMatcher.AssignTracks(WithLengths, [File("Some Band - Morning.mp3", title: "Mornin (demo)")]);
+
+        Assert.Equal(["Morning"], Titles(matches));
+        Assert.False(matches[0].IsSure);
+    }
+
+    [Fact]
+    public void Tags_giving_two_files_the_same_disc_and_track_are_spotted()
+    {
+        MusicTags Tags(int track, int? disc = null) => new(null, null, "A", "t", track, disc, null, null);
+
+        Assert.True(AlbumMatcher.TracksClaimedTwice([Tags(5), Tags(5, 1)]));
+        Assert.False(AlbumMatcher.TracksClaimedTwice([Tags(5, 1), Tags(5, 2), Tags(6)]));
+    }
+
     [Fact]
     public void The_tracks_title_numbers_and_artists_replace_the_files_tags()
     {

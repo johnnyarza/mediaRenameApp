@@ -52,4 +52,5 @@ internal sealed record MbMedium(
 internal sealed record MbTrack(
     int? Position,
     string? Title,
+    int? Length,
     [property: JsonPropertyName("artist-credit")] IReadOnlyList<MbArtistCredit>? ArtistCredit);

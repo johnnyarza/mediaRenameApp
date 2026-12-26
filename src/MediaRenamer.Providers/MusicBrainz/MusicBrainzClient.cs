@@ -133,7 +133,8 @@ public sealed class MusicBrainzClient : IAlbumSource
         var tracks = media
             .SelectMany((m, index) => (m.Tracks ?? [])
                 .Where(t => t.Position is not null && !string.IsNullOrWhiteSpace(t.Title))
-                .Select(t => new ReleaseTrack(index + 1, t.Position!.Value, t.Title!.Trim(), Credit(t.ArtistCredit) ?? artist)))
+                .Select(t => new ReleaseTrack(index + 1, t.Position!.Value, t.Title!.Trim(), Credit(t.ArtistCredit) ?? artist,
+                    t.Length is > 0 and var ms ? TimeSpan.FromMilliseconds(ms) : null)))
             .ToList();
         if (tracks.Count == 0)
         {
