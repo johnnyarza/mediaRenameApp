@@ -245,13 +245,88 @@ public sealed partial class RenameViewModel : ObservableObject
     private int _readyCount;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ShowNextCommand))]
     private int _checkCount;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ShowNextCommand))]
     private int _conflictCount;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ShowNextCommand))]
     private int _noMatchCount;
+
+    /// <summary>Asks the page to scroll a row into view (a count chip was clicked).</summary>
+    public event EventHandler<RenameRow>? RevealRequested;
+
+    /// <summary>
+    /// A count chip: selects the next file with that status after the selected one (round again at the end), opens its
+    /// group and scrolls to it. A search that hides all of them is cleared.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanShowNext))]
+    private void ShowNext(RenameStatus status)
+    {
+        bool Wanted(RenameRow r) => r.IsIncluded && r.Status == status;
+        var shown = RowsView.Cast<RenameRow>().ToList();
+        if (!shown.Any(Wanted) && FilterText.Length > 0)
+        {
+            FilterText = string.Empty;
+            shown = [.. RowsView.Cast<RenameRow>()];
+        }
+
+        var from = SelectedRow is { } selected ? shown.IndexOf(selected) : -1;
+        var next = shown.Skip(from + 1).FirstOrDefault(Wanted) ?? shown.FirstOrDefault(Wanted);
+        if (next is null)
+        {
+            return;
+        }
+
+        next.Group.IsExpanded = true;
+        SelectedRow = next;
+        RevealRequested?.Invoke(this, next);
+    }
+
+    private bool CanShowNext(RenameStatus status) => status switch
+    {
+        RenameStatus.Check => CheckCount > 0,
+        RenameStatus.Conflict => ConflictCount > 0,
+        RenameStatus.NoMatch => NoMatchCount > 0,
+        _ => ReadyCount > 0,
+    };
+
+    /// <summary>The column heading last clicked; None is the order the files came in.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusSortGlyph), nameof(OriginalSortGlyph), nameof(NewNameSortGlyph), nameof(NumberSortGlyph))]
+    private RenameSortColumn _sortColumn;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusSortGlyph), nameof(OriginalSortGlyph), nameof(NewNameSortGlyph), nameof(NumberSortGlyph))]
+    private bool _sortDescending;
+
+    public string StatusSortGlyph => SortGlyph(RenameSortColumn.Status);
+
+    public string OriginalSortGlyph => SortGlyph(RenameSortColumn.Original);
+
+    public string NewNameSortGlyph => SortGlyph(RenameSortColumn.NewName);
+
+    public string NumberSortGlyph => SortGlyph(RenameSortColumn.Number);
+
+    /// <summary>A column heading: sorts by it, the other way round on a second click.</summary>
+    [RelayCommand]
+    private void SortBy(RenameSortColumn column)
+    {
+        SortDescending = SortColumn == column && !SortDescending;
+        SortColumn = column;
+        ApplySort();
+    }
+
+    /// <summary>
+    /// Sorts by the chosen column. Only on a click: rows don't jump about while files are worked out or left out; files
+    /// added later go to their place.
+    /// </summary>
+    private void ApplySort() => RowsView.CustomSort = new RenameRowOrder(SortColumn, SortDescending);
+
+    private string SortGlyph(RenameSortColumn column) => SortColumn != column ? string.Empty : SortDescending ? "▼" : "▲";
 
     [ObservableProperty]
     private string _renameButtonText = "Rename";

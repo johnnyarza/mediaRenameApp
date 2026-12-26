@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Wpf.Ui.Abstractions.Controls;
 
 namespace MediaRenamer.App.Features.Rename;
@@ -18,6 +19,7 @@ public partial class RenamePage : INavigableView<RenameViewModel>
         InitializeComponent();
         Title = viewModel.PageTitle;
         Loaded += (_, _) => ViewModel.IsShown = true;
+        viewModel.RevealRequested += (_, row) => Reveal(row);
         Unloaded += (_, _) => ViewModel.IsShown = false;
     }
 
@@ -36,6 +38,14 @@ public partial class RenamePage : INavigableView<RenameViewModel>
             await ViewModel.AddPathsAsync(paths);
         }
     }
+
+    /// <summary>Scrolls to a row once its group has opened, and moves the keyboard focus to it.</summary>
+    private void Reveal(RenameRow row) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            FileList.ScrollIntoView(row);
+            (FileList.ItemContainerGenerator.ContainerFromItem(row) as UIElement)?.Focus();
+        });
 
     private void WatchSettings_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as Shell.MainWindow)?.ShowWatchSettings();
 

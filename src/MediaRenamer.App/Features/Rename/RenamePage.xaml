@@ -96,6 +96,61 @@
             <Setter Property="CornerRadius" Value="10" />
         </Style>
 
+        <!-- A count chip that goes to the next file with its status; plain (and not clickable) at 0. -->
+        <Style x:Key="CountChipButton" TargetType="Button">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chip"
+                                Padding="8,2"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A column heading that sorts the list by its column; an arrow marks the column and the direction. -->
+        <Style x:Key="SortHeading" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="ToolTip" Value="Sort by this column; click again to reverse" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- The table's fixed columns: include, status, and season · episode. -->
         <GridLength x:Key="IncludeColumn">36</GridLength>
         <GridLength x:Key="StatusColumn">96</GridLength>
@@ -977,9 +1032,37 @@
                             <ColumnDefinition MinWidth="120" Width="{Binding NewName, Source={x:Static local:RenameColumns.Shared}, Mode=TwoWay}" />
                             <ColumnDefinition Width="{StaticResource EpisodeColumn}" />
                         </Grid.ColumnDefinitions>
-                        <ui:TextBlock Grid.Column="1" Style="{StaticResource ColumnHeading}" Text="Status" />
-                        <ui:TextBlock Grid.Column="2" Style="{StaticResource ColumnHeading}" Text="Original file" />
-                        <ui:TextBlock Grid.Column="3" Margin="12,0,0,0" Style="{StaticResource ColumnHeading}" Text="New name" />
+                        <Button Grid.Column="1"
+                                AutomationProperties.Name="Sort by Status"
+                                Command="{Binding ViewModel.SortByCommand}"
+                                CommandParameter="{x:Static local:RenameSortColumn.Status}"
+                                Style="{StaticResource SortHeading}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Status" />
+                                <TextBlock Margin="4,0,0,0" FontSize="10" VerticalAlignment="Center" Text="{Binding ViewModel.StatusSortGlyph}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2"
+                                AutomationProperties.Name="Sort by Original file"
+                                Command="{Binding ViewModel.SortByCommand}"
+                                CommandParameter="{x:Static local:RenameSortColumn.Original}"
+                                Style="{StaticResource SortHeading}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Original file" />
+                                <TextBlock Margin="4,0,0,0" FontSize="10" VerticalAlignment="Center" Text="{Binding ViewModel.OriginalSortGlyph}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="3"
+                                Margin="12,0,0,0"
+                                AutomationProperties.Name="Sort by New name"
+                                Command="{Binding ViewModel.SortByCommand}"
+                                CommandParameter="{x:Static local:RenameSortColumn.NewName}"
+                                Style="{StaticResource SortHeading}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="New name" />
+                                <TextBlock Margin="4,0,0,0" FontSize="10" VerticalAlignment="Center" Text="{Binding ViewModel.NewNameSortGlyph}" />
+                            </StackPanel>
+                        </Button>
                         <!-- Drag to share the room between the original and the new name; the rows follow (RenameColumns). -->
                         <GridSplitter Grid.Column="3"
                                       Width="9"
@@ -1010,7 +1093,16 @@
                                 </ControlTemplate>
                             </GridSplitter.Template>
                         </GridSplitter>
-                        <ui:TextBlock Grid.Column="4" Style="{StaticResource ColumnHeading}" Text="S · E" />
+                        <Button Grid.Column="4"
+                                AutomationProperties.Name="Sort by S · E"
+                                Command="{Binding ViewModel.SortByCommand}"
+                                CommandParameter="{x:Static local:RenameSortColumn.Number}"
+                                Style="{StaticResource SortHeading}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="S · E" />
+                                <TextBlock Margin="4,0,0,0" FontSize="10" VerticalAlignment="Center" Text="{Binding ViewModel.NumberSortGlyph}" />
+                            </StackPanel>
+                        </Button>
                     </Grid>
 
                     <ui:ListView x:Name="FileList"
@@ -1075,15 +1167,33 @@
                 <Border Background="{DynamicResource SystemFillColorSuccessBackgroundBrush}" Style="{StaticResource CountChip}">
                     <ui:TextBlock FontTypography="Caption" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="{Binding ViewModel.ReadyCount, StringFormat={}{0} ready}" />
                 </Border>
-                <Border Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}" Style="{StaticResource CountChip}">
-                    <ui:TextBlock FontTypography="Caption" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorAttentionBrush}" Text="{Binding ViewModel.CheckCount, StringFormat={}{0} to check}" />
-                </Border>
-                <Border Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" Style="{StaticResource CountChip}">
-                    <ui:TextBlock FontTypography="Caption" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding ViewModel.ConflictCount, StringFormat={}{0} conflicts}" />
-                </Border>
-                <Border Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}" Style="{StaticResource CountChip}">
-                    <ui:TextBlock FontTypography="Caption" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding ViewModel.NoMatchCount, StringFormat={}{0} no match}" />
-                </Border>
+                <Button AutomationProperties.Name="Go to the next file: to check"
+                        Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                        Command="{Binding ViewModel.ShowNextCommand}"
+                        Foreground="{DynamicResource SystemFillColorAttentionBrush}"
+                        CommandParameter="{x:Static planning:RenameStatus.Check}"
+                        Style="{StaticResource CountChipButton}"
+                        ToolTip="Go to the next file to check">
+                    <ui:TextBlock FontTypography="Caption" FontWeight="SemiBold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Text="{Binding ViewModel.CheckCount, StringFormat={}{0} to check}" />
+                </Button>
+                <Button AutomationProperties.Name="Go to the next file: conflicts"
+                        Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                        Command="{Binding ViewModel.ShowNextCommand}"
+                        Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                        CommandParameter="{x:Static planning:RenameStatus.Conflict}"
+                        Style="{StaticResource CountChipButton}"
+                        ToolTip="Go to the next file with a conflict">
+                    <ui:TextBlock FontTypography="Caption" FontWeight="SemiBold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Text="{Binding ViewModel.ConflictCount, StringFormat={}{0} conflicts}" />
+                </Button>
+                <Button AutomationProperties.Name="Go to the next file: no match"
+                        Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                        Command="{Binding ViewModel.ShowNextCommand}"
+                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                        CommandParameter="{x:Static planning:RenameStatus.NoMatch}"
+                        Style="{StaticResource CountChipButton}"
+                        ToolTip="Go to the next file without a match">
+                    <ui:TextBlock FontTypography="Caption" FontWeight="SemiBold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Text="{Binding ViewModel.NoMatchCount, StringFormat={}{0} no match}" />
+                </Button>
             </WrapPanel>
             <!-- In narrow windows the button goes under the counts, full width. -->
             <ui:Button MinWidth="140"
