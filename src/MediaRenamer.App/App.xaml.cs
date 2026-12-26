@@ -3,8 +3,10 @@ using System.Windows;
 using System.Windows.Threading;
 using MediaRenamer.App.Features.History;
 using MediaRenamer.App.Features.Rename;
+using MediaRenamer.App.Features.Settings;
 using MediaRenamer.App.Features.Tracking;
 using MediaRenamer.App.Hosting;
+using MediaRenamer.App.Services;
 using MediaRenamer.App.Services.Explorer;
 using MediaRenamer.App.Services.Logging;
 using MediaRenamer.App.Services.Notifications;
@@ -94,6 +96,7 @@ public partial class App : Application
             SetUpNotifications();
 
             SetUpTray(window, settings);
+            SetUpUpdates();
             SetUpExplorerMenu(settings);
             var rename = _host.Services.GetRequiredService<RenameViewModel>();
             _arriving.DeliverTo(args => Dispatcher.BeginInvoke(async () =>
@@ -326,6 +329,10 @@ public partial class App : Application
                         navigation.Navigate(typeof(WatchFolderPage));
                         await _host.Services.GetRequiredKeyedService<RenameViewModel>(RenameViewModel.WatchKey).UndoFromNotificationAsync(click.Value);
                         break;
+                    case NotificationClick.Update:
+                        navigation.Navigate(typeof(SettingsPage));
+                        _host.Services.GetRequiredService<UpdatesViewModel>().Restart();
+                        break;
                     case NotificationClick.History:
                         _host.Services.GetRequiredService<HistoryViewModel>().Select(click.Value);
                         navigation.Navigate(typeof(HistoryPage));
@@ -339,6 +346,17 @@ public partial class App : Application
             });
         };
         notifier.Start();
+    }
+
+    /// <summary>App updates: "Restart to update" closes the app for real (not to the tray), and the daily looks start.</summary>
+    private void SetUpUpdates()
+    {
+        _host.Services.GetRequiredService<AppExit>().Requested += () =>
+        {
+            _exiting = true;
+            Shutdown();
+        };
+        _host.Services.GetRequiredService<UpdatesViewModel>().Start();
     }
 
     private void ShowWindow()

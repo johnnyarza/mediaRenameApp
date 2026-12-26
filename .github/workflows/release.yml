@@ -1,4 +1,7 @@
-# Builds the Windows app (one MediaRenamer.exe) for a version tag (v1.0.0, v1.1.0-beta.1) and attaches it to a GitHub Release.
+# Builds the Windows app for a version tag (v1.0.0, v1.1.0-beta.1) and makes a GitHub Release with:
+#   MediaRenamer-win-Setup.exe  the installer (Velopack): per user, no admin, installs the .NET 10 Desktop Runtime if missing
+#   *.nupkg, releases.win.json  what the installed app downloads to update itself (a delta when the last release had one)
+#   MediaRenamer.exe            the exe on its own, for running without installing (no updates)
 # Format check and all tests first: a tag that fails them makes no release.
 #   git tag v1.0.0 && git push origin v1.0.0
 name: Release
@@ -40,9 +43,33 @@ jobs:
       - name: Publish the app
         run: dotnet publish src/MediaRenamer.App -p:PublishProfile=win-x64 -p:Version="$VERSION"
 
+      # Velopack's vpk, the same version as the Velopack package (Directory.Packages.props).
+      - name: Velopack tool
+        run: dotnet tool install vpk --version 1.2.161 --tool-path .tools
+
+      # The last release's package first, so this one gets a delta: only the changed parts download. None the first time.
+      - name: Installer and update packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./.tools/vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "$GH_TOKEN" ${PRERELEASE:+--pre} -o releases \
+            || echo "No earlier release with update packages: this one is full only."
+          ./.tools/vpk pack --packId MediaRenamer --packVersion "$VERSION" --packDir artifacts/publish/win-x64 \
+            --mainExe MediaRenamer.exe --packTitle "Media Renamer" --icon src/MediaRenamer.App/Assets/AppIcon.ico \
+            --framework net10.0-x64-desktop -o releases
+          ls -la releases
+
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME" artifacts/publish/win-x64/MediaRenamer.exe
           --title "Media Renamer $VERSION" --generate-notes $PRERELEASE
+
+      # Adds the installer and the update packages to that release (vpk keeps releases.win.json right for updates).
+      - name: Attach installer and update packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          ./.tools/vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "$GH_TOKEN"
+          --tag "$GITHUB_REF_NAME" --releaseName "Media Renamer $VERSION" --merge --publish ${PRERELEASE:+--pre} -o releases

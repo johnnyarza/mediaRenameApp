@@ -20,6 +20,9 @@ public sealed record NotificationClick(string Action, string Value = "")
     /// <summary>Open History at a batch (a source folder came back).</summary>
     public const string History = "history";
 
+    /// <summary>Restart to install the downloaded update.</summary>
+    public const string Update = "update";
+
     /// <summary>Open a tracker page in the Tracker screen.</summary>
     public const string TrackerPage = "tracker";
 

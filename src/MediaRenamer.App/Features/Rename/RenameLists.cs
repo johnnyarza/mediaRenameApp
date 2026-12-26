@@ -10,6 +10,9 @@ public sealed class RenameLists
 
     internal void Add(RenameViewModel list) => _lists.Add(list);
 
+    /// <summary>Whether any list is renaming or moving right now (an update waits for it).</summary>
+    public bool AnyRenaming => _lists.Any(l => l.IsRenaming);
+
     /// <summary>Whether another list is renaming or moving right now.</summary>
     internal bool OthersRenaming(RenameViewModel list) => _lists.Any(l => l != list && l.IsRenaming);
 

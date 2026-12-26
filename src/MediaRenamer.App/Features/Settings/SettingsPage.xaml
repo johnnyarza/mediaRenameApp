@@ -431,6 +431,49 @@
                 </StackPanel>
             </ui:CardExpander.Header>
             <StackPanel>
+                <!-- Updates (Velopack): Check for updates, then Restart to update once one is downloaded. DataContext: UpdatesViewModel. -->
+                <StackPanel Margin="0,0,0,16" DataContext="{Binding ViewModel.Updates}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <ui:TextBlock Text="Updates" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Status}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Command="{Binding CheckCommand}"
+                                       Content="Check for updates"
+                                       Icon="{ui:SymbolIcon ArrowSync24}"
+                                       Visibility="{Binding IsReady, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <ui:Button Appearance="Primary"
+                                       Command="{Binding RestartCommand}"
+                                       Content="Restart to update"
+                                       Icon="{ui:SymbolIcon ArrowClockwise24}"
+                                       Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Grid>
+                    <ProgressBar Margin="0,8,0,0"
+                                 Maximum="100"
+                                 Value="{Binding Progress}"
+                                 Visibility="{Binding IsChecking, Converter={StaticResource BoolToVisibility}}" />
+                    <Border Margin="0,8,0,0"
+                            Padding="12,8"
+                            Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                            CornerRadius="6"
+                            Visibility="{Binding ReleaseNotes, Converter={StaticResource EmptyToCollapsed}}">
+                        <StackPanel>
+                            <ui:TextBlock FontWeight="SemiBold" Text="What's new" />
+                            <ui:TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="{Binding ReleaseNotes}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}}">
+                        <CheckBox Margin="-11,8,0,0" Content="Check for updates automatically (at start and once a day)" IsChecked="{Binding CheckAutomatically}" />
+                        <CheckBox Margin="-11,4,0,0" Content="Include beta versions" IsChecked="{Binding IncludePreReleases}" />
+                    </StackPanel>
+                </StackPanel>
+
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

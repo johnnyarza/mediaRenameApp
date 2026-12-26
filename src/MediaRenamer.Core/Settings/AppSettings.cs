@@ -32,4 +32,6 @@ public sealed record AppSettings
     public DesktopSettings Desktop { get; init; } = new();
 
     public WatchSettings Watch { get; init; } = new();
+
+    public UpdateSettings Updates { get; init; } = new();
 }

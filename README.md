@@ -6,11 +6,18 @@ home server keeps track of watched and upcoming episodes, with web pages for the
 
 ## Install
 
-Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64), then download
-`MediaRenamer.exe` from [Releases](../../releases) and put it in a folder of its own (for example
-`%LocalAppData%\Programs\MediaRenamer`). It runs on Windows 10 (1809 or later) and 11. The exe isn't code-signed, so
-Windows SmartScreen may warn the first time: **More info → Run anyway**. Settings and history live in
-`%AppData%\MediaRenamer`, so a newer exe put over the old one keeps them. Settings → About shows the version.
+Download **`MediaRenamer-win-Setup.exe`** from [Releases](../../releases) and run it. It installs for your user only
+(no admin), adds a Start menu entry and an uninstall entry, and installs the .NET 10 Desktop Runtime first when it's
+missing. It runs on Windows 10 (1809 or later) and 11. The installer isn't code-signed, so Windows SmartScreen may warn
+the first time: **More info → Run anyway**.
+
+The installed app updates itself: it looks for a new release at start and once a day, downloads it in the background,
+and Settings → About offers **Restart to update** (it never restarts by itself, and not while files are being renamed).
+Settings, History and the watch list live in `%AppData%\MediaRenamer`, outside the install folder, so updates and
+uninstalling leave them alone; uninstalling removes the Explorer menu and Start with Windows.
+
+To run it without installing, download `MediaRenamer.exe` instead (needs the
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) x64); that copy doesn't update itself.
 
 **Jellyfin:** the app itself only names files and folders the way Jellyfin reads them (`[tmdbid-…]` folder tags), so
 it doesn't depend on Jellyfin's version. The optional tracker server talks to Jellyfin and needs **Jellyfin 10.9 or
@@ -25,8 +32,11 @@ found. The range is kept in `src/MediaRenamer.Core/Tracking/JellyfinSupport.cs`.
 ## Making a release
 
 Tag a version and push the tag: the Release workflow (`.github/workflows/release.yml`) checks the format, runs every
-test, publishes `MediaRenamer.exe` with that version, and attaches it to a GitHub Release with notes made from the
-commits. A tag with a dash (`v1.1.0-beta.1`) makes a pre-release.
+test, publishes `MediaRenamer.exe` with that version, packs it with [Velopack](https://velopack.io) (`vpk`, the same
+version as the Velopack package), and makes a GitHub Release with the installer, the update packages (with a delta
+from the last release) and the exe on its own, with notes made from the commits. A tag with a dash
+(`v1.1.0-beta.1`) makes a pre-release; installed betas update to newer betas and releases, others only to releases
+unless Settings → About → "Include beta versions" is on.
 
 ```
 git tag v1.0.0

@@ -9,6 +9,8 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <!-- Installer and app updates (M23 step 3). Keep the release workflow's vpk tool on the same version. -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
   <ItemGroup Label="Providers">

@@ -31,8 +31,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         LibraryViewModel library,
         TrackerViewModel tracker,
         DesktopViewModel desktop,
-        WatchViewModel watch)
+        WatchViewModel watch,
+        UpdatesViewModel updates)
     {
+        Updates = updates;
         _settings = settings;
         _theme = theme;
         _cache = cache;
@@ -65,6 +67,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public TrackerViewModel Tracker { get; }
 
     public WatchViewModel Watch { get; }
+
+    /// <summary>Settings → About → Updates.</summary>
+    public UpdatesViewModel Updates { get; }
 
     public DesktopViewModel Desktop { get; }
 
