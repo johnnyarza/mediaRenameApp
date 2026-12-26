@@ -42,6 +42,23 @@ public static class TrackerHealthText
         _ => null,
     };
 
+    /// <summary>
+    /// The note at the top of Settings → Tracker server, where the menu line leads: what is wrong and what to do there.
+    /// Null when all is well, not known, or no server is set up (the card itself explains that).
+    /// </summary>
+    public static string? SettingsNote(TrackerHealth health) => health switch
+    {
+        TrackerHealth.KeyNeeded =>
+            "The tracker server needs its access key on this PC, or it refused the one saved. Enter the key from the server's .env file and press Test and save.",
+        TrackerHealth.Unreachable =>
+            "Can't reach the tracker server at the address below. It may be off or asleep, or you're away from home without the VPN. Check the address and press Test and save.",
+        TrackerHealth.JellyfinNotConnected =>
+            "The tracker isn't signed in to Jellyfin, so watched episodes aren't synced. Sign in under Jellyfin below, with an administrator.",
+        TrackerHealth.TrackerOutdated =>
+            $"The tracker server on your NAS is older than this version of the app, so some things may not work. {TrackerApiLevel.HowToUpdate} Then press Check again.",
+        _ => null,
+    };
+
     /// <summary>True when the state is worth a warning colour (something set up has stopped working).</summary>
     public static bool IsProblem(TrackerHealth health) =>
         health is TrackerHealth.KeyNeeded or TrackerHealth.Unreachable or TrackerHealth.JellyfinNotConnected

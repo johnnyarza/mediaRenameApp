@@ -27,6 +27,13 @@ public sealed partial class TrackerViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(RemindWhenNotSetUp));
             }
+            else if (e.PropertyName == nameof(TrackerHealthMonitor.Health))
+            {
+                OnPropertyChanged(nameof(HealthTitle));
+                OnPropertyChanged(nameof(HealthNote));
+                OnPropertyChanged(nameof(HasHealthNote));
+                OnPropertyChanged(nameof(Summary));
+            }
         };
         _address = store.Address ?? string.Empty;
         _accessKey = store.AccessKey ?? string.Empty;
@@ -70,10 +77,23 @@ public sealed partial class TrackerViewModel : ObservableObject
         set => _store.RemindWhenNotSetUp = value;
     }
 
-    /// <summary>Line under the card title.</summary>
-    public string Summary => HasSavedServer
-        ? $"Connected to {_store.Address}."
-        : "Not set. Optional: the server on your NAS that keeps track of your library.";
+    /// <summary>Line under the card title: says the problem when the menu line does.</summary>
+    public string Summary => !HasSavedServer
+        ? "Not set. Optional: the server on your NAS that keeps track of your library."
+        : HasHealthNote ? $"{HealthTitle} ({_store.Address})."
+        : $"Connected to {_store.Address}.";
+
+    /// <summary>"Tracker needs updating": the title of the note at the top of the card, as in the menu.</summary>
+    public string? HealthTitle => TrackerHealthText.MenuLabel(_health.Health);
+
+    /// <summary>What is wrong with the saved server and what to do, while the menu line shows a problem.</summary>
+    public string? HealthNote => HasSavedServer ? TrackerHealthText.SettingsNote(_health.Health) : null;
+
+    public bool HasHealthNote => HealthNote is not null;
+
+    /// <summary>Asks the tracker again now, after fixing something on the server.</summary>
+    [RelayCommand]
+    private Task CheckHealthAsync(CancellationToken cancellationToken) => _health.CheckAsync(cancellationToken);
 
     /// <summary>Asks the server for its status, then saves. A key the server rejects is not saved.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]

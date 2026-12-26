@@ -9,6 +9,25 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance settings:TrackerViewModel, IsDesignTimeCreatable=False}">
     <StackPanel>
+        <!-- What the menu line is about (the line leads here); stays while the problem lasts -->
+        <StackPanel Margin="0,0,0,12" Visibility="{Binding HasHealthNote, Converter={StaticResource BoolToVisibility}}">
+            <ui:InfoBar Title="{Binding HealthTitle}"
+                        IsClosable="False"
+                        IsOpen="{Binding HasHealthNote, Mode=OneWay}"
+                        Message="{Binding HealthNote}"
+                        Severity="Warning" />
+            <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                <ui:Button Command="{Binding CheckHealthCommand}"
+                           Content="Check again"
+                           Icon="{ui:SymbolIcon ArrowSync24}" />
+                <ui:ProgressRing Width="16"
+                                 Height="16"
+                                 Margin="8,0,0,0"
+                                 IsIndeterminate="True"
+                                 Visibility="{Binding CheckHealthCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </StackPanel>
+
         <ui:TextBlock Margin="0,0,0,8"
                       Text="The tracker runs in Docker on your NAS and keeps track of what is in your library. Enter its address and the access key from its .env file. The key is stored encrypted, readable only by your Windows user."
                       TextWrapping="Wrap" />

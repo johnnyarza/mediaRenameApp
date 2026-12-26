@@ -12,6 +12,7 @@ public sealed class TrackerHealthTextTests
         Assert.Null(TrackerHealthText.MenuLabel(health));
         Assert.Null(TrackerHealthText.MenuToolTip(health));
         Assert.Null(TrackerHealthText.MoveNote(health));
+        Assert.Null(TrackerHealthText.SettingsNote(health));
         Assert.False(TrackerHealthText.IsProblem(health));
     }
 
@@ -26,6 +27,8 @@ public sealed class TrackerHealthTextTests
         Assert.Equal(label, TrackerHealthText.MenuLabel(health));
         Assert.NotNull(TrackerHealthText.MenuToolTip(health));
         Assert.NotNull(TrackerHealthText.MoveNote(health));
+        // Settings → Tracker server explains a missing server itself; every other problem gets a note there.
+        Assert.Equal(health != TrackerHealth.NotSetUp, TrackerHealthText.SettingsNote(health) is not null);
     }
 
     [Fact]
