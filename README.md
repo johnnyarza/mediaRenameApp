@@ -104,6 +104,11 @@ Pushing to `main` builds the image for amd64 and arm64 and publishes it to `ghcr
 (`.github/workflows/tracker-image.yml`). To deploy on OMV, copy `deploy/docker-compose.yml` and `deploy/.env.example` (as
 `.env`, with your own keys; never commit it), set the media paths, then `docker compose up -d`.
 
+Updating the tracker: in the folder with `docker-compose.yml`, run `docker compose pull`, then `docker compose up -d`
+(or let Watchtower do it). The tracker reports an API level (`TrackerApiLevel` in Core); when the desktop app needs a
+newer tracker than the one running, the line at the bottom of its menu says "Tracker needs updating", and the tracker's
+Settings page shows its version and the commit it was built from.
+
 Web pages (Blazor Server, `Components/`): open the tracker's address in a browser (`http://<server>:8085`) and sign in with the
 Jellyfin user the tracker is connected to (connect it first in the app: Settings → Tracker server → Jellyfin). Library shows
 the shows and movies with posters and filters; a show's page lists its seasons and episodes, with watched ticks (written to

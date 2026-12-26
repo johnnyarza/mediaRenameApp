@@ -98,6 +98,7 @@ public sealed class TrackerApiTests : IDisposable
         var status = await client.GetFromJsonAsync<StatusResponse>("/api/status");
 
         Assert.NotNull(status);
+        Assert.Equal(TrackerApiLevel.Current, status.ApiLevel);
         Assert.False(status.TmdbConfigured);
         Assert.Collection(
             status.LibraryRoots,

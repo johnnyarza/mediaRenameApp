@@ -1,4 +1,3 @@
-using System.Reflection;
 using MediaRenamer.Core.Tracking;
 using MediaRenamer.Tracker.Data;
 using MediaRenamer.Tracker.Library;
@@ -41,11 +40,9 @@ public static class TrackerApi
     {
         var roots = await db.LibraryRoots.AsNoTracking().ToListAsync(cancellationToken);
         return new StatusResponse(
-            Version,
+            TrackerBuild.Version,
             !string.IsNullOrWhiteSpace(options.Value.TmdbApiKey),
-            [.. roots.OrderBy(r => r.Kind).Select(r => new LibraryRootStatus(r.Kind.ToString(), r.Path, Directory.Exists(r.Path)))]);
+            [.. roots.OrderBy(r => r.Kind).Select(r => new LibraryRootStatus(r.Kind.ToString(), r.Path, Directory.Exists(r.Path)))],
+            TrackerApiLevel.Current);
     }
-
-    private static string Version =>
-        typeof(TrackerApi).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 }

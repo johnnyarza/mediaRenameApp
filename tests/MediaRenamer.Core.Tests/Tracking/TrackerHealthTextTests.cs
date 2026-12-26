@@ -20,6 +20,7 @@ public sealed class TrackerHealthTextTests
     [InlineData(TrackerHealth.KeyNeeded, "Tracker key needed")]
     [InlineData(TrackerHealth.Unreachable, "Tracker offline")]
     [InlineData(TrackerHealth.JellyfinNotConnected, "Jellyfin not connected")]
+    [InlineData(TrackerHealth.TrackerOutdated, "Tracker needs updating")]
     public void Each_missing_link_has_a_menu_line_a_tooltip_and_a_move_note(TrackerHealth health, string label)
     {
         Assert.Equal(label, TrackerHealthText.MenuLabel(health));
@@ -34,6 +35,13 @@ public sealed class TrackerHealthTextTests
         Assert.True(TrackerHealthText.IsProblem(TrackerHealth.KeyNeeded));
         Assert.True(TrackerHealthText.IsProblem(TrackerHealth.Unreachable));
         Assert.True(TrackerHealthText.IsProblem(TrackerHealth.JellyfinNotConnected));
+        Assert.True(TrackerHealthText.IsProblem(TrackerHealth.TrackerOutdated));
+    }
+
+    [Fact]
+    public void An_outdated_tracker_says_how_to_update_it()
+    {
+        Assert.Contains("docker compose pull", TrackerHealthText.MenuToolTip(TrackerHealth.TrackerOutdated));
     }
 
     [Fact]

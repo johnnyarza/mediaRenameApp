@@ -91,7 +91,7 @@ public sealed partial class TrackerViewModel : ObservableObject
         {
             var status = await _client.GetStatusAsync(address, key, cancellationToken);
             _store.Save(addressText, key);
-            var problems = status.LibraryRoots.Any(r => !r.Exists) || !status.TmdbConfigured;
+            var problems = status.LibraryRoots.Any(r => !r.Exists) || !status.TmdbConfigured || TrackerApiLevel.IsOutdated(status.ApiLevel);
             ShowStatus(problems ? InfoBarSeverity.Warning : InfoBarSeverity.Success,
                 problems ? "Saved, but check the server" : "Connected", Describe(status));
             HasSavedServer = true;
@@ -240,6 +240,11 @@ public sealed partial class TrackerViewModel : ObservableObject
     private static string Describe(StatusResponse status)
     {
         var text = new StringBuilder($"Tracker {status.Version}. ");
+        if (TrackerApiLevel.IsOutdated(status.ApiLevel))
+        {
+            text.Append($"It is older than this version of the app, so some things may not work. {TrackerApiLevel.HowToUpdate} ");
+        }
+
         text.Append(status.TmdbConfigured ? "TMDB key set. " : "No TMDB key on the server (set TMDB_API_KEY in .env). ");
         if (status.LibraryRoots.Count == 0)
         {

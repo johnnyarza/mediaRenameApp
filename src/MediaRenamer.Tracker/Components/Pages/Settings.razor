@@ -28,6 +28,7 @@
 
 <div class="status-strip">
     <span><span class="dot" aria-hidden="true"></span>Running</span>
+    <span class="muted">Version @TrackerBuild.Version</span>
     <span class="muted">@ScanText</span>
     <span class="muted">Jellyfin sync @AirDateText.Ago(JellyfinState.LastSync, Time.GetUtcNow())</span>
     @if (DatabaseSize is { } size)

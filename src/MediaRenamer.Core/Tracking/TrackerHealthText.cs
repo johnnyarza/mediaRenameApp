@@ -10,6 +10,7 @@ public static class TrackerHealthText
         TrackerHealth.KeyNeeded => "Tracker key needed",
         TrackerHealth.Unreachable => "Tracker offline",
         TrackerHealth.JellyfinNotConnected => "Jellyfin not connected",
+        TrackerHealth.TrackerOutdated => "Tracker needs updating",
         _ => null,
     };
 
@@ -20,6 +21,8 @@ public static class TrackerHealthText
         TrackerHealth.KeyNeeded => "The tracker server needs its access key on this PC. Click to enter it.",
         TrackerHealth.Unreachable => "Can't reach the tracker server. It may be off, or you're away from home. Click to check the address.",
         TrackerHealth.JellyfinNotConnected => "The tracker isn't signed in to Jellyfin, so watched episodes aren't synced. Click to sign in.",
+        TrackerHealth.TrackerOutdated =>
+            $"The tracker server is older than this version of the app, so some things may not work. {TrackerApiLevel.HowToUpdate}",
         _ => null,
     };
 
@@ -34,10 +37,13 @@ public static class TrackerHealthText
             "Can't reach the tracker server, so shows you added by hand aren't checked. The tracker catches up with this move at its next scan.",
         TrackerHealth.JellyfinNotConnected =>
             "The tracker isn't signed in to Jellyfin, so watched episodes aren't synced or protected during the move. Sign in under Settings → Tracker server.",
+        TrackerHealth.TrackerOutdated =>
+            "The tracker server is older than this version of the app. The move works, but update the tracker on the server soon (Settings → Tracker server says how).",
         _ => null,
     };
 
     /// <summary>True when the state is worth a warning colour (something set up has stopped working).</summary>
     public static bool IsProblem(TrackerHealth health) =>
-        health is TrackerHealth.KeyNeeded or TrackerHealth.Unreachable or TrackerHealth.JellyfinNotConnected;
+        health is TrackerHealth.KeyNeeded or TrackerHealth.Unreachable or TrackerHealth.JellyfinNotConnected
+            or TrackerHealth.TrackerOutdated;
 }

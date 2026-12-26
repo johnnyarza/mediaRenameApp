@@ -115,6 +115,13 @@ public sealed partial class TrackerHealthMonitor : ObservableObject
         timeout.CancelAfter(Patience);
         try
         {
+            // An outdated tracker comes first: updating it may be what fixes the rest.
+            var status = await _client.GetStatusAsync(address, key, timeout.Token);
+            if (TrackerApiLevel.IsOutdated(status.ApiLevel))
+            {
+                return TrackerHealth.TrackerOutdated;
+            }
+
             var jellyfin = await _client.GetJellyfinAsync(address, key, timeout.Token);
             return jellyfin.Connected ? TrackerHealth.Connected : TrackerHealth.JellyfinNotConnected;
         }

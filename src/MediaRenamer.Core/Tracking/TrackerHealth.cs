@@ -20,4 +20,7 @@ public enum TrackerHealth
 
     /// <summary>The tracker answers but isn't signed in to Jellyfin.</summary>
     JellyfinNotConnected,
+
+    /// <summary>The tracker answers but is older than this app needs (<see cref="TrackerApiLevel"/>): pull its new image.</summary>
+    TrackerOutdated,
 }

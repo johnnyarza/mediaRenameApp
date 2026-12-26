@@ -16,7 +16,10 @@ RUN dotnet restore src/MediaRenamer.Tracker/MediaRenamer.Tracker.csproj -a $TARG
 COPY src/MediaRenamer.Core/ src/MediaRenamer.Core/
 COPY src/MediaRenamer.Providers/ src/MediaRenamer.Providers/
 COPY src/MediaRenamer.Tracker/ src/MediaRenamer.Tracker/
-RUN dotnet publish src/MediaRenamer.Tracker/MediaRenamer.Tracker.csproj -c Release -a $TARGETARCH --no-restore -o /app
+# The commit the image is built from (the workflow passes it), shown with the version on the Settings page.
+ARG SOURCE_REVISION=""
+RUN dotnet publish src/MediaRenamer.Tracker/MediaRenamer.Tracker.csproj -c Release -a $TARGETARCH --no-restore -o /app \
+    -p:SourceRevisionId=$SOURCE_REVISION
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
